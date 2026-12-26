@@ -19,7 +19,7 @@
    Automatski se čita od Next.js — nema potrebe za dodatnom konfiguracijom.
 ═══════════════════════════════════════════════════════════════════════════ */
 
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useClientState } from "@/lib/hooks/useClientState";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -30,6 +30,7 @@ import {
   chanceLabel, normalizirajRezultate, ocijeniStudij, studijKey, trenutniKljuc, uDosegu, naDesetinku,
 } from "./studiji";
 import { usePragovi } from "./usePragovi";
+import { pitajAi, porukaGreske } from "./ai";
 import {
   CiljaniStudij, IZRACUN_CSS, PrijemniKalkulator, StudijModal, UnosMature, bod, bojaSanse, razlika, razlogBezSanse,
 } from "./Izracun";
@@ -554,6 +555,8 @@ body{background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif;min-
 .kb-close-btn:hover{border-color:var(--txt);color:var(--txt)}
 
 /* ══ SHARE FAB + MODAL ══════════════════════════════════════════════════════ */
+@media(hover:none){.kb-gumb{display:none!important}}
+@media(max-width:600px){[data-cita-plan] :is(.chat-fab,.share-fab,.theme-toggle,.kb-gumb){display:none!important}}
 .share-fab{position:fixed;bottom:84px;right:20px;z-index:200;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--violet));border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 4px 20px rgba(75,123,255,.4);transition:transform .2s,box-shadow .2s}
 .share-fab:hover{transform:scale(1.08);box-shadow:0 6px 28px rgba(75,123,255,.55)}
 @media(max-width:600px){.share-fab{bottom:90px;right:14px;width:48px;height:48px;font-size:18px}}
@@ -619,23 +622,6 @@ function loadLS(k,fb){
   try{const v=localStorage.getItem(k);return v?JSON.parse(v):fb;}catch{return fb;}
 }
 
-/* ─── Helper: čita SSE stream iz /api/ai i vraća puni tekst ─────────────── */
-async function readSSEStream(response) {
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    for (const line of decoder.decode(value).split("\n")) {
-      if (line.startsWith("data: ")) {
-        try { text += JSON.parse(line.slice(6))?.delta?.text || ""; } catch {}
-      }
-    }
-  }
-  return text;
-}
-
 /* ══ KEYBOARD SHORTCUTS MODAL ══════════════════════════════════════════════ */
 
 /* ══ KEYBOARD SHORTCUTS MODAL ══════════════════════════════════════════════ */
@@ -692,7 +678,6 @@ function KeyboardShortcutsModal({ onClose }) {
 
 /* ══ AI UPISNIK CHAT ════════════════════════════════════════════════════════
    Korisnik razgovara s AI savjetnikom koji zna njihove bodove i favourite.
-   Koristi Anthropic API (claude-sonnet-4-20250514)
 ════════════════════════════════════════════════════════════════════════════ */
 const CHAT_CHIPS = [
   "Koji studij mi najviše odgovara?",
@@ -747,25 +732,17 @@ function AIChatModal({ onClose, cilj, scores, allStudiji, favoriti }) {
 Odgovaraj kratko (2-4 rečenice), konkretno i na hrvatskom. Budi prijatan i motivirajući.`;
 
     // History bez prve (welcome) poruke, zadnjih 8
-    const history = msgs.slice(1).slice(-8).map(m => ({
+    // Poruke o greškama nisu odgovori AI-ja, pa ih ne šaljemo kao njegove.
+    const history = msgs.slice(1).filter(m => !m.greska).slice(-8).map(m => ({
       role: m.role === "ai" ? "assistant" : "user",
       content: m.text,
     }));
 
     try {
-      const res = await fetch("/api/ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          system: systemPrompt,
-          messages: [...history, { role: "user", content: q }],
-        }),
-      });
-      if (!res.ok) throw new Error("API error");
-      const aiText = await readSSEStream(res);
+      const aiText = await pitajAi({ system: systemPrompt, messages: [...history, { role: "user", content: q }] });
       setMsgs(m => [...m, { role: "ai", text: aiText }]);
-    } catch {
-      setMsgs(m => [...m, { role: "ai", text: "Greška u spajanju. Provjeri internet i pokušaj opet." }]);
+    } catch (e) {
+      setMsgs(m => [...m, { role: "ai", text: porukaGreske(e), greska: true }]);
     }
     setLoading(false);
   }, [input, loading, msgs, cilj, scores, allStudiji, favoriti]);
@@ -863,6 +840,18 @@ const PLAN_FEATURES = [
   ["Prijemni po dijelovima",                "—", "—", "✓"],
   ["AI plan, AI upisnik i anketa interesa", "—", "—", "✓"],
 ];
+
+/** Dok je tekst plana na zaslonu mobitela, plutajući gumbi se sklanjaju da ga ne prekriju. */
+function AiPlanTekst({ children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const korijen = document.documentElement;
+    const promatrac = new IntersectionObserver(([e]) => korijen.toggleAttribute("data-cita-plan", e.isIntersecting));
+    promatrac.observe(ref.current);
+    return () => { promatrac.disconnect(); korijen.removeAttribute("data-cita-plan"); };
+  }, []);
+  return <div className="ai-plan-output" ref={ref}>{children}</div>;
+}
 
 function PlanUsporedbaModal({ onClose, onGoToPro }) {
   return (
@@ -1208,23 +1197,17 @@ Odgovori u JSON formatu:
 Samo JSON, bez komentara.`;
 
     try {
-      const res = await fetch("/api/ai", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({
-          system: "Odgovaraj SAMO u validnom JSON formatu. Bez komentara, bez markdown blokova.",
-          messages: [{role: "user", content: prompt}]
-        })
+      const tekst = await pitajAi({
+        system: "Odgovaraj SAMO u validnom JSON formatu. Bez komentara, bez markdown blokova.",
+        messages: [{role: "user", content: prompt}],
       });
-      if (!res.ok) throw new Error("API error");
-      const tekst = await readSSEStream(res) || "[]";
       // Parse JSON
       const clean = tekst.replace(/```json|```/g, "").trim();
       const parsed = JSON.parse(clean);
       setRezultati(parsed);
       setFaza("rezultati");
-    } catch {
-      setAiTekst("Greška pri generiranju preporuka. Pokušaj ponovo.");
+    } catch (e) {
+      setAiTekst(porukaGreske(e, "Preporuke trenutačno nisu dostupne. Pokušaj ponovno."));
       setFaza("rezultati");
     }
   };
@@ -1553,10 +1536,8 @@ function KalkulatorInner() {
     const izborni=[1,2,3].filter(n=>scores[`izb${n}Predmet`]).map(n=>`${scores[`izb${n}Predmet`]} ${scores[`izb${n}`]}%`).join(", ")||"nema";
     const prompt=`Ti si savjetnik za upis na fakultet u Hrvatskoj. Maturant ima:\nProsjek: ${scores.prosjek}/5.0\nHrvatski: ${scores.hr}%\nMatematika: ${scores.mat}% (${scores.matRazina||"razina nije unesena"})\nStrani: ${scores.strani}% (${scores.straniRazina||"razina nije unesena"})\nIzborni: ${izborni}\n\nStudiji s potvrđenom formulom:\n${top5.map((s,i)=>`${i+1}. ${s.studij} (${s.grad}): prag ${s.prag}, bodovi ${s.mojiBodovi}, razlika ${razlika(s.diff)}`).join("\n")||"nema"}\n\nNapiši konkretan plan poboljšanja u 3-4 odlomka na hrvatskom. Koristi samo navedene brojke.`;
     try{
-      const r=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({system:null,messages:[{role:"user",content:prompt}]})});
-      if(!r.ok)throw new Error("API error");
-      setAiPlan(await readSSEStream(r)||"Greška.");
-    }catch{setAiPlan("Greška u spajanju.");}
+      setAiPlan(await pitajAi({system:null,messages:[{role:"user",content:prompt}]}));
+    }catch(e){setAiPlan(porukaGreske(e));}
     setAiLoading(false);
   },[scores, isPro, pragovi, sviPragovi]);
   useEffect(() => {
@@ -2126,7 +2107,7 @@ function KalkulatorInner() {
                   <button className="ai-plan-btn" onClick={handleAiPlan} disabled={aiLoading}>
                     {aiLoading?<><span>Generira se...</span><span className="typing"/></>:<><span>✨</span><span>{aiPlan?"Generiraj novi plan":"Generiraj moj plan poboljšanja"}</span></>}
                   </button>
-                  {aiPlan&&<div className="ai-plan-output">{aiPlan}</div>}
+                  {aiPlan&&<AiPlanTekst>{aiPlan}</AiPlanTekst>}
                 </div>
                 )}
               </>
@@ -2287,6 +2268,7 @@ function KalkulatorInner() {
 
       {/* ── KEYBOARD HINT ── */}
       <button
+        className="kb-gumb"
         onClick={()=>setShowKb(true)}
         title="Prečaci tipkovnice (?)"
         style={{

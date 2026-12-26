@@ -1,7 +1,7 @@
 // Javni popis studija, bez pragova. Pragovi su u pragovi2025.js, a učeniku ih šalje pragovi/route.js.
 // Popis sadrži redovite studije; izvanredni su označeni u nazivu. Kvote za Hrvate izvan RH nisu uključene.
 
-import { FORMULE, izracunaj, zaokruzi } from './bodovanje.js';
+import { FORMULE, izracunaj, naDesetinku } from './bodovanje.js';
 
 export * from './bodovanje.js';
 
@@ -574,7 +574,7 @@ export function ocijeniStudij(studij, rezultati) {
   return {
     ...studij, studijKey: k, izracun,
     mojiBodovi: izracun.bodovi,
-    diff: usporedivo ? zaokruzi(izracun.bodovi - studij.prag) : null,
+    diff: usporedivo ? naDesetinku(izracun.bodovi - studij.prag) : null,
     chance: usporedivo ? getChance(izracun.bodovi, studij.prag) : izracun.status === 'uvjet' ? 'none' : 'unknown',
   };
 }

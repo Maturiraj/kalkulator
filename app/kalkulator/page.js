@@ -730,7 +730,8 @@ function AIChatModal({ onClose, cilj, scores, allStudiji, favoriti }) {
 Odgovaraj kratko (2-4 rečenice), konkretno i na hrvatskom. Budi prijatan i motivirajući.`;
 
     // History bez prve (welcome) poruke, zadnjih 8
-    const history = msgs.slice(1).slice(-8).map(m => ({
+    // Poruke o greškama nisu odgovori AI-ja, pa ih ne šaljemo kao njegove.
+    const history = msgs.slice(1).filter(m => !m.greska).slice(-8).map(m => ({
       role: m.role === "ai" ? "assistant" : "user",
       content: m.text,
     }));
@@ -739,7 +740,7 @@ Odgovaraj kratko (2-4 rečenice), konkretno i na hrvatskom. Budi prijatan i moti
       const aiText = await pitajAi({ system: systemPrompt, messages: [...history, { role: "user", content: q }] });
       setMsgs(m => [...m, { role: "ai", text: aiText }]);
     } catch (e) {
-      setMsgs(m => [...m, { role: "ai", text: porukaGreske(e) }]);
+      setMsgs(m => [...m, { role: "ai", text: porukaGreske(e), greska: true }]);
     }
     setLoading(false);
   }, [input, loading, msgs, cilj, scores, allStudiji, favoriti]);

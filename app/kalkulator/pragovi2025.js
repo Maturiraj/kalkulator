@@ -1,7 +1,8 @@
 // Prag je stupac "Potrebno bodova" iz AZVO tablice (IZVORI.azvo2025), zaokružen na jednu decimalu.
 // Vrijednosti mijenjaj samo prema službenom izvoru. Pragovi prijašnjih godina nisu potvrđeni i zato ih nema.
-// Ne uvozi ovu datoteku u klijentske komponente. Kad prijemni i admin-pragovi prestanu koristiti
-// lib/kalkulatorData.js, ovdje dolazi `import 'server-only'`.
+// Samo za poslužitelj: učenik dobiva pragove preko pragovi/route.js, a admin nakon provjere uloge.
+import 'server-only';
+
 export const PRAGOVI_2025 = {
   "Krajobrazna arhitektura_Zagreb": 755.8,
   "Biljne znanosti_Zagreb": 454.3,

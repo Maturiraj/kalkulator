@@ -28,7 +28,7 @@ const nedostupno = (error) => {
 async function korisnik() {
   const { data, error } = await (await createClient()).auth.getUser()
   // Bez prijave Supabase vraća 4xx. Kvar provjere nije isto što i gost.
-  if (error && error.name !== 'AuthSessionMissingError' && !(error.status >= 400 && error.status < 500)) throw error
+  if (error && error.name !== 'AuthSessionMissingError' && !(error.status >= 400 && error.status < 500 && error.status !== 429)) throw error
   const user = data?.user
   return user && { id: user.id, imaPlan: tierAtLeast(await getUserTier(user.id), 'starter') }
 }

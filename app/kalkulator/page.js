@@ -27,7 +27,7 @@ import { isAiEndpointsEnabled } from "@/lib/config/featureFlags";
 import { usePageTracking } from "@/lib/hooks/usePageTracking";
 import {
   STUDIJI, FORMULE, GODINA_PRAGA, GRADOVI, POLJA, POTVRDENI_STUDIJI, PRAZNI_REZULTATI,
-  chanceLabel, normalizirajRezultate, ocijeniStudij, studijKey, trenutniKljuc, uDosegu, zaokruzi,
+  chanceLabel, normalizirajRezultate, ocijeniStudij, studijKey, trenutniKljuc, uDosegu, naDesetinku,
 } from "./studiji";
 import { usePragovi } from "./usePragovi";
 import { pitajAi, porukaGreske } from "./ai";
@@ -1618,7 +1618,7 @@ function KalkulatorInner() {
   },[scores,simDelta,ciljProvjera]);
   const simCilj = cilj ? ocijeniStudij(cilj,simScores) : null;
   const simPromjena = Object.values(simDelta).some(v=>v>0);
-  const simGain = cilj ? zaokruzi(simCilj.mojiBodovi-cilj.mojiBodovi) : 0;
+  const simGain = cilj ? naDesetinku(simCilj.mojiBodovi-cilj.mojiBodovi) : 0;
   const simUnlocked = useMemo(()=>allStudiji.filter(s=>s.chance==="none"||s.chance==="low").map(s=>ocijeniStudij(s,simScores)).filter(s=>s.chance==="high"||s.chance==="mid"),[allStudiji,simScores]);
 
   // Glasovni unos — Web Speech API

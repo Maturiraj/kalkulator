@@ -1333,7 +1333,7 @@ Samo JSON, bez komentara.`;
               AI analizira tvoje interese
             </div>
             <div style={{fontSize:13,color:"var(--muted)",lineHeight:1.7,maxWidth:300}}>
-              Uspoređujem tvoje odgovore s <strong style={{color:"var(--txt)"}}>350+ studija</strong> i tvojim bodovima s mature...
+              Uspoređujem tvoje odgovore s <strong style={{color:"var(--txt)"}}>{STUDIJI_2025.length} studija</strong> i tvojim bodovima s mature...
             </div>
             <div style={{display:"flex",gap:8,marginTop:8}}>
               {[0,1,2].map(i=>(

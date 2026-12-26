@@ -264,7 +264,8 @@ body{background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif;min-
 .compare-grid{display:grid;gap:16px}
 .compare-grid.cols-2{grid-template-columns:1fr 1fr}
 .compare-grid.cols-3{grid-template-columns:1fr 1fr 1fr}
-@media(max-width:600px){.compare-grid.cols-2,.compare-grid.cols-3{grid-template-columns:1fr}}
+.compare-grid.cols-4{grid-template-columns:1fr 1fr}
+@media(max-width:600px){.compare-grid.cols-2,.compare-grid.cols-3,.compare-grid.cols-4{grid-template-columns:1fr}}
 .compare-col{background:var(--s2);border:1px solid var(--border);border-radius:14px;padding:18px}
 .compare-col-title{font-size:14px;font-weight:700;color:var(--txt);margin-bottom:4px}
 .compare-col-fak{font-size:11px;color:var(--muted);margin-bottom:16px}
@@ -614,7 +615,8 @@ const LS_PROFIL = "maturix_profil";
 const LS_SCORES = "maturix_scores";
 const LS_CILJ   = "maturix_cilj";
 const LS_BESPLATNI = "maturix_besplatni_studij";
-const MAX_CMP   = 3;
+// Koliko studija plan smije usporediti; gost i besplatan račun ne uspoređuju.
+const MAX_CMP   = { standard: 2, pro: 4 };
 
 /* ─── Helperi ───────────────────────────────────────────────────────────── */
 const NULTA_SIMULACIJA = {prosjek:0,hr:0,mat:0,strani:0,izb1:0,izb2:0,izb3:0,prijemni:0};
@@ -860,7 +862,7 @@ Odgovaraj kratko (2-4 rečenice), konkretno i na hrvatskom. Budi prijatan i moti
 const PLAN_FEATURES = [
   { label:`Pregled svih ${STUDIJI_2025.length} studija`, free:false, pro:true  },
   { label:"Razlika do praga po studiju",  free:false, pro:true  },
-  { label:"Usporedba do 3 studija",       free:false, pro:true  },
+  { label:"Usporedba do 4 studija",       free:false, pro:true  },
   { label:"AI plan poboljšanja",          free:false, pro:true  },
   { label:"Simulacija bodova",            free:false, pro:true  },
   { label:"Raspodjela bodova",            free:false, pro:true  },
@@ -1481,7 +1483,10 @@ function KalkulatorInner() {
   const [showOnly,    setShowOnly]    = useState("sve");
   const [onlyFavs,    setOnlyFavs]    = useState(false);
   const [copied,      setCopied]      = useState(false);
-  const [compareList, setCompareList] = useState([]);
+  const [odabraniCmp, setCompareList] = useState([]);
+  const maxCmp = isPro ? MAX_CMP.pro : isPaid ? MAX_CMP.standard : 0;
+  // Plan se može promijeniti dok je stranica otvorena, pa se prikaz reže na dopušteno.
+  const compareList = odabraniCmp.slice(0, maxCmp);
   const [showCompare, setShowCompare] = useState(false);
   const [studijModal, setStudijModal] = useState(null);
   const [selectedGrad,setSelectedGrad]= useState(null);
@@ -1551,7 +1556,7 @@ function KalkulatorInner() {
   const setScore   = useCallback((k,v)=>setScores(s=>({...s,[k]:v})),[]);
   const toggleFav  = useCallback((k)=>setFavoriti(p=>{const n=new Set(p);n.has(k)?n.delete(k):n.add(k);return n;}),[]);
   const resetSim   = useCallback(()=>setSimDelta(NULTA_SIMULACIJA),[]);
-  const toggleCmp  = useCallback((s)=>setCompareList(p=>{if(p.find(x=>x.studijKey===s.studijKey))return p.filter(x=>x.studijKey!==s.studijKey);if(p.length>=MAX_CMP)return p;return[...p,s];}),[]);
+  const toggleCmp  = useCallback((s)=>setCompareList(p=>{if(p.find(x=>x.studijKey===s.studijKey))return p.filter(x=>x.studijKey!==s.studijKey);if(p.length>=maxCmp)return p;return[...p,s];}),[maxCmp]);
   const handleCopy = useCallback(()=>{navigator.clipboard.writeText(buildShareUrl(favoriti,scores,profil)).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2500);});},[favoriti,scores,profil]);
 
   const handleAiPlan = useCallback(async()=>{
@@ -2017,7 +2022,7 @@ function KalkulatorInner() {
                           <span className={`chance-badge ${s.chance}`}>{chanceLabel(s.chance,s.izracun.status)}</span>
                           <div style={{display:"flex",flexDirection:"column",gap:4}} onClick={e=>e.stopPropagation()}>
                             <button className={`fav-btn ${s.isFav?"active":""}`} onClick={()=>toggleFav(s.studijKey)}>{s.isFav?"♥":"♡"}</button>
-                            <button className={`compare-btn ${inComp?"in-compare":""}`} onClick={()=>toggleCmp(s)} disabled={!inComp&&compareList.length>=MAX_CMP}>{inComp?"✓":"⚖️"}</button>
+                            <button className={`compare-btn ${inComp?"in-compare":""}`} onClick={()=>toggleCmp(s)} disabled={!inComp&&compareList.length>=maxCmp}>{inComp?"✓":"⚖️"}</button>
                           </div>
                         </div>
                       );

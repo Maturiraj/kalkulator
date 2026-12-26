@@ -44,7 +44,7 @@ export default function KartaHrvatske({ studiji, onGradClick, selectedGrad }) {
   const gradData = useMemo(() => {
     const m = {};
     studiji.forEach(s => {
-      if (!m[s.grad]) m[s.grad] = { high:0, mid:0, low:0, none:0, total:0 };
+      if (!m[s.grad]) m[s.grad] = { high:0, mid:0, low:0, none:0, unknown:0, total:0 };
       m[s.grad][s.chance]++;
       m[s.grad].total++;
     });

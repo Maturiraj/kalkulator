@@ -149,6 +149,16 @@ it('popis se crta po 50 studija, a novi filtar kreće od početka', async () => 
   expect(redaka()).toBe(50);
 });
 
+it('usporedba planova odgovara stvarnim pravima', async () => {
+  Object.assign(plan, { isPaid: false, isPro: false });
+  await render(<Calculator />);
+  fireEvent.click(screen.getByRole('button', { name: /Simulacija/ }));
+  const redak = (naziv) => within(screen.getByRole('dialog', { name: 'Usporedi planove' })).getByRole('row', { name: new RegExp(naziv) }).textContent;
+  expect(redak('Prag i razlika')).toBe('Prag i razlika1 studijsvisvi');
+  expect(redak('Usporedba do 3')).toBe('Usporedba do 3 studija—ne✓da✓da');
+  expect(redak('Simulacija')).toBe('Simulacija bodova—ne—ne✓da');
+});
+
 it('kvar poslužitelja javlja i nudi ponovni pokušaj', async () => {
   posluzitelj.kvar = true;
   localStorage.setItem('maturix_scores', JSON.stringify(medicinar));

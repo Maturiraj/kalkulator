@@ -36,7 +36,7 @@ import {
 } from "./Izracun";
 import { buildShareUrl, parseShareUrl } from "./poveznica";
 import KartaHrvatske from "./KartaHrvatske";
-import { getPrice, PLANS } from "@/lib/billing/plans";
+import { PLANS } from "@/lib/billing/plans";
 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;0,9..144,700;1,9..144,400&family=DM+Sans:wght@300;400;500;600&display=swap');
@@ -485,21 +485,14 @@ body{background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif;min-
 @media(min-width:601px){.plan-modal{border-radius:20px}}
 .plan-header{padding:24px 24px 0;text-align:center}
 .plan-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 18px}
-.plan-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 20px 20px}
-.plan-col{border-radius:16px;padding:20px 16px;border:1px solid var(--border);background:var(--s2);position:relative;overflow:hidden}
-.plan-col.pro{background:linear-gradient(160deg,rgba(75,123,255,.1),rgba(124,92,252,.07));border-color:rgba(75,123,255,.3);box-shadow:0 0 0 1px rgba(75,123,255,.15), 0 28px 70px rgba(75,123,255,.12);animation:glow 5s ease-in-out infinite}
-.plan-col-badge{position:absolute;top:10px;right:10px;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(75,123,255,.2);border:1px solid rgba(75,123,255,.35);color:var(--blue);letter-spacing:.06em;text-transform:uppercase}
-.plan-col-name{font-family:'Fraunces',serif;font-size:18px;font-weight:700;color:var(--txt);margin-bottom:4px}
-.plan-col-price{font-size:26px;font-weight:900;line-height:1;margin-bottom:4px}
-.plan-col-price span{font-size:13px;font-weight:500;color:var(--muted)}
-.plan-col-desc{font-size:11px;color:var(--muted);margin-bottom:16px;line-height:1.5}
-.plan-feature-row{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px}
-.plan-feature-row:last-child{border-bottom:none}
-.plan-feature-check{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:900;flex-shrink:0;margin-top:1px}
-.plan-feature-check.yes{background:rgba(75,123,255,.18);color:var(--blue)}
-.plan-feature-check.no{background:rgba(255,255,255,.05);color:rgba(255,255,255,.2)}
-.plan-feature-text{color:var(--txt);line-height:1.4}
-.plan-feature-text.dim{color:rgba(255,255,255,.25)}
+.plan-table{width:calc(100% - 32px);margin:0 16px 20px;border-collapse:collapse;font-size:12px;color:var(--txt)}
+.plan-table th,.plan-table td{padding:9px 5px;border-bottom:1px solid var(--border);text-align:center}
+.plan-table th:first-child{text-align:left;font-weight:500;line-height:1.35}
+.plan-table thead th{font-weight:700;vertical-align:top}
+.plan-table small{display:block;font-weight:500;font-size:10px;color:var(--muted);margin-top:2px}
+.plan-table td{font-weight:700;color:var(--blue)}
+.plan-table td.ne{color:var(--muted)}
+.plan-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .plan-cta-row{padding:0 20px 24px;display:flex;gap:10px}
 .plan-cta-free{flex:1;padding:12px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s}
 .plan-cta-free:hover{border-color:var(--txt);color:var(--txt)}
@@ -828,69 +821,60 @@ Odgovaraj kratko (2-4 rečenice), konkretno i na hrvatskom. Budi prijatan i moti
 }
 
 /* ══ PLAN USPOREDBA MODAL ═══════════════════════════════════════════════════
-   Prikazuje Free vs Pro usporedbu direktno unutar kalkulatora
-   Gumb se pojavljuje u paywall CTA i u zaključanim tabovima
+   Što svaki plan daje u kalkulatoru. Redci prate stvarne uvjete na stranici.
 ══════════════════════════════════════════════════════════════════════════ */
 const PLAN_FEATURES = [
-  { label:`Pregled svih ${STUDIJI.length} studija`, free:false, pro:true  },
-  { label:"Razlika do praga po studiju",  free:false, pro:true  },
-  { label:"Usporedba do 3 studija",       free:false, pro:true  },
-  { label:"AI plan poboljšanja",          free:false, pro:true  },
-  { label:"Simulacija bodova",            free:false, pro:true  },
-  { label:"Raspodjela bodova",            free:false, pro:true  },
-  { label:"Karta Hrvatske",              free:false, pro:true  },
-  { label:"Favoriti i dijeljenje",        free:false, pro:true  },
-  { label:"Prijemni kalkulator",          free:false, pro:true  },
-  { label:"Anketa interesa (AI)",         free:false, pro:true  },
+  // [značajka, besplatno, Standard, Pro]
+  [`Popis svih ${STUDIJI.length} studija`,  "✓", "✓", "✓"],
+  ["Bodovi po službenoj formuli",           "✓", "✓", "✓"],
+  ["Prag i razlika",                        "1 studij", "svi", "svi"],
+  ["Šansa za upis na popisu",               "—", "✓", "✓"],
+  ["Usporedba do 3 studija",                "—", "✓", "✓"],
+  ["Favoriti",                              "✓", "✓", "✓"],
+  ["Dijeljenje rezultata",                  "—", "—", "✓"],
+  ["Preporuke i vizualizacija",             "—", "—", "✓"],
+  ["Simulacija bodova",                     "—", "—", "✓"],
+  ["Prijemni po dijelovima",                "—", "—", "✓"],
+  ["AI plan, AI upisnik i anketa interesa", "—", "—", "✓"],
 ];
 
 function PlanUsporedbaModal({ onClose, onGoToPro }) {
   return (
     <div className="plan-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
-      <div className="plan-modal">
+      <div className="plan-modal" role="dialog" aria-modal="true" aria-label="Usporedi planove">
         <div className="plan-header">
           <div className="plan-handle"/>
           <div style={{fontFamily:"'Fraunces',serif",fontSize:22,fontWeight:700,color:"var(--txt)",marginBottom:6}}>
             Usporedi planove
           </div>
           <div style={{fontSize:13,color:"var(--muted)",marginBottom:20,lineHeight:1.6}}>
-            Besplatni pregled vs. puni pristup kalkulatoru
+            Što dobivaš u kalkulatoru
           </div>
         </div>
 
-        <div className="plan-grid">
-          {/* Free kolona */}
-          <div className="plan-col">
-            <div className="plan-col-name">Besplatno</div>
-            <div className="plan-col-price" style={{color:"var(--muted)"}}>0€<span>/mj</span></div>
-            <div className="plan-col-desc">Osnovni pregled bez detalja</div>
-            {PLAN_FEATURES.map(f=>(
-              <div key={f.label} className="plan-feature-row">
-                <div className={`plan-feature-check ${f.free?"yes":"no"}`}>{f.free?"✓":"—"}</div>
-                <div className={`plan-feature-text ${f.free?"":"dim"}`}>{f.label}</div>
-              </div>
+        <table className="plan-table">
+          <thead>
+            <tr>
+              <th scope="col"><span className="plan-sr">Značajka</span></th>
+              <th scope="col">Besplatno</th>
+              <th scope="col">Standard<small>{PLANS.starter.priceLabel}</small></th>
+              <th scope="col">Pro<small>{PLANS.pro.priceLabel}</small></th>
+            </tr>
+          </thead>
+          <tbody>
+            {PLAN_FEATURES.map(([naziv,...planovi])=>(
+              <tr key={naziv}>
+                <th scope="row">{naziv}</th>
+                {planovi.map((v,i)=><td key={i} className={v==="—"?"ne":""}>{v==="—"?<><span aria-hidden="true">—</span><span className="plan-sr">ne</span></>:v==="✓"?<><span aria-hidden="true">✓</span><span className="plan-sr">da</span></>:v}</td>)}
+              </tr>
             ))}
-          </div>
-
-          {/* Pro kolona */}
-          <div className="plan-col pro">
-            <div className="plan-col-badge">Popularno</div>
-            <div className="plan-col-name">Pro</div>
-            <div className="plan-col-price" style={{color:"var(--blue)"}}>{getPrice("pro").perMonth}€<span>/mj</span></div>
-            <div className="plan-col-desc">Puni pristup svim featurima</div>
-            {PLAN_FEATURES.map(f=>(
-              <div key={f.label} className="plan-feature-row">
-                <div className="plan-feature-check yes">✓</div>
-                <div className="plan-feature-text">{f.label}</div>
-              </div>
-            ))}
-          </div>
-        </div>
+          </tbody>
+        </table>
 
         <div className="plan-cta-row">
-          <button className="plan-cta-free" onClick={onClose}>Ostani besplatno</button>
+          <button className="plan-cta-free" onClick={onClose}>Zatvori</button>
           <button className="plan-cta-pro" onClick={()=>{onGoToPro();onClose();}}>
-            Uzmi Pro →
+            Odaberi plan →
           </button>
         </div>
       </div>

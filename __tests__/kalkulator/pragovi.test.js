@@ -2,11 +2,12 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { GET, POST } from '@/app/kalkulator/pragovi/route.js';
 import { PRAGOVI_2025 } from '@/app/kalkulator/pragovi2025';
+import { TierUnavailableError } from '@/lib/billing/tierUnavailable';
 import { FORMULE, STUDIJI, studijKey } from '@/app/kalkulator/studiji';
 
 const m = vi.hoisted(() => ({ user: null, prijava: null, tier: 'free', izbor: null, greska: null, claim: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth: { getUser: async () => ({ data: { user: m.user }, error: m.prijava }) } }) }));
-vi.mock('@/lib/billing/subscriptions', () => ({ getUserTier: async () => m.tier }));
+vi.mock('@/lib/billing/subscriptions', () => ({ loadUserTier: async () => { if (m.tier instanceof Error) throw m.tier; return m.tier; } }));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({
   from: () => ({ select: () => ({ eq: (_, id) => ({ maybeSingle: async () => ({ data: m.izbor && id === m.user.id ? { studij_key: m.izbor } : null, error: m.greska }) }) }) }),
   rpc: m.claim,
@@ -89,6 +90,15 @@ it('svaki studij ima prag, a javni popis i klijentske datoteke ga ne sadrže', (
   for (const f of readdirSync(mapa).filter((f) => /\.jsx?$/.test(f) && f !== 'pragovi2025.js')) {
     expect(readFileSync(`${mapa}/${f}`, 'utf8'), f).not.toMatch(/from ['"][^'"]*(pragovi2025|kalkulatorData)/);
   }
+});
+
+it('nepoznat plan ne troši besplatni izbor, a potvrđeni Standard vrijedi', async () => {
+  Object.assign(m, { user: { id: 'u1' }, tier: new TierUnavailableError('test', 'free') });
+  expect((await GET()).status).toBe(503);
+  expect((await POST(zahtjev({ studij: MED }))).status).toBe(503);
+  expect(m.claim).not.toHaveBeenCalled();
+  m.tier = new TierUnavailableError('test', 'starter');
+  expect((await procitaj(await GET())).svi).toBe(true);
 });
 
 it('kvar provjere prijave nije gost, a istekla prijava jest', async () => {

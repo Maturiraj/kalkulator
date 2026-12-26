@@ -716,7 +716,7 @@ function AIChatModal({ onClose, cilj, scores, allStudiji, favoriti }) {
       .filter(uDosegu)
       .sort((a,b) => b.diff - a.diff)
       .slice(0, 5)
-      .map(s => `${s.studij} (${s.grad}): ${s.diff > 0 ? "+" : ""}${Math.round(s.diff)} bod`)
+      .map(s => `${s.studij} (${s.grad}): ${razlika(s.diff)} bod`)
       .join(", ");
 
     const favList = [...(favoriti || [])].slice(0,3).map(k => {
@@ -2164,7 +2164,7 @@ function KalkulatorInner() {
                               <div className="glob-term-marker" style={{left:`${markerPct}%`}}/>
                             </div>
                             <div className="glob-term-diff" style={{color:bc}}>
-                              {s.diff>0?`+${Math.round(s.diff)}`:Math.round(s.diff)}
+                              {razlika(s.diff)}
                             </div>
                           </div>
                         );

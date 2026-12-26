@@ -1,4 +1,4 @@
-// Jedini izvor formula i pravila izračuna. Pragovi su u lib/kalkulatorData.js.
+// Jedini izvor formula i pravila izračuna. Pragovi su u pragovi2025.js.
 //
 // Pravila (opći dio natječaja Sveučilišta u Zagrebu, isto vrijedi i za FESB):
 //   bodovi = postignuti rezultat / najveći mogući rezultat × najveći broj bodova
@@ -127,7 +127,8 @@ export function normalizirajRezultate(ulaz) {
   return izlaz;
 }
 
-export const zaokruzi = (n) => Math.round((n + Number.EPSILON) * 10) / 10;
+/** Na jednu decimalu, uvijek naniže: 654,26 nije dosegnulo prag 654,3. Dodatak poništava ostatke računanja. */
+export const naDesetinku = (n) => Math.floor(n * 10 + 1e-6) / 10;
 
 /** Najveći mogući zbroj bez dodatnih postignuća, najviše 1000. */
 export function najviseBodova(kljuc) {
@@ -189,7 +190,7 @@ export function izracunaj(rezultati, kljuc) {
     dodaj(p.naziv, bodovi, p.max);
   }
 
-  const bodovi = zaokruzi(Math.min(1000, dijelovi.reduce((z, d) => z + d.bodovi, 0)));
+  const bodovi = naDesetinku(Math.min(1000, dijelovi.reduce((z, d) => z + d.bodovi, 0)));
   const status = uvjeti.length ? 'uvjet' : nedostaje.length ? 'nedostaje' : 'ok';
   return { status, bodovi, najvise: najviseBodova(kljuc), dijelovi, nedostaje, uvjeti };
 }

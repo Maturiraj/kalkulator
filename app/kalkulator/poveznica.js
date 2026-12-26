@@ -1,6 +1,6 @@
-import { STUDIJI_2025, normalizirajRezultate, studijKey, trenutniKljuc } from "@/lib/kalkulatorData";
+import { STUDIJI, normalizirajRezultate, studijKey, trenutniKljuc } from "./studiji";
 
-const POZNATI = new Set(STUDIJI_2025.map(studijKey));
+const POZNATI = new Set(STUDIJI.map(studijKey));
 
 const URL_POLJA = { p:"prosjek", hr:"hr", m:"mat", mr:"matRazina", s:"strani", sr:"straniRazina", om:"ocjeneMature",
   i1:"izb1", ip1:"izb1Predmet", i2:"izb2", ip2:"izb2Predmet", i3:"izb3", ip3:"izb3Predmet" };

@@ -35,6 +35,7 @@ import {
 } from "./Izracun";
 import { buildShareUrl, parseShareUrl } from "./poveznica";
 import KartaHrvatske from "./KartaHrvatske";
+import { getPrice, PLANS } from "@/lib/billing/plans";
 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;0,9..144,700;1,9..144,400&family=DM+Sans:wght@300;400;500;600&display=swap');
@@ -901,7 +902,7 @@ function PlanUsporedbaModal({ onClose, onGoToPro }) {
           <div className="plan-col pro">
             <div className="plan-col-badge">Popularno</div>
             <div className="plan-col-name">Pro</div>
-            <div className="plan-col-price" style={{color:"var(--blue)"}}>19,99€<span>/mj</span></div>
+            <div className="plan-col-price" style={{color:"var(--blue)"}}>{getPrice("pro").perMonth}€<span>/mj</span></div>
             <div className="plan-col-desc">Puni pristup svim featurima</div>
             {PLAN_FEATURES.map(f=>(
               <div key={f.label} className="plan-feature-row">
@@ -2069,7 +2070,7 @@ function KalkulatorInner() {
                           ))}
                         </div>
                         <button className="paywall-btn" onClick={()=>goToPro()}>
-                          Otključaj kalkulator — od 6,99€/mj →
+                          Otključaj kalkulator — od {PLANS.starter.priceLabel} →
                         </button>
                         {!user&&(
                           <div className="paywall-login" style={{marginTop:12}}>

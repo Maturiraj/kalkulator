@@ -303,5 +303,9 @@ export const IZRACUN_CSS = `
 .izr-traka div{height:100%;background:var(--blue)}
 .chance-badge.unknown{background:rgba(123,130,160,.1);color:var(--muted)}
 .result-item.chance-unknown{border-left:3px solid var(--border)}
-@media(max-width:480px){.kcard .score-slider{display:none}}
+@media(max-width:480px){
+.kcard .score-slider{display:none}
+.result-item{grid-template-columns:minmax(0,1fr) auto auto}
+.result-item>.chance-badge{grid-column:1;grid-row:2;justify-self:start}
+}
 `;

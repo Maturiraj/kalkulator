@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { getUserTier } from '@/lib/billing/subscriptions'
+import { loadUserTier } from '@/lib/billing/subscriptions'
+import { TierUnavailableError } from '@/lib/billing/tierUnavailable'
 import { tierAtLeast } from '@/lib/billing/getEffectiveTier'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
@@ -26,7 +27,13 @@ async function korisnik() {
   // Bez prijave Supabase vraća 4xx. Kvar provjere nije isto što i gost.
   if (error && error.name !== 'AuthSessionMissingError' && !(error.status >= 400 && error.status < 500 && error.status !== 429)) throw error
   const user = data?.user
-  return user && { id: user.id, imaPlan: tierAtLeast(await getUserTier(user.id), 'starter') }
+  if (!user) return null
+  const tier = await loadUserTier(user.id).catch((e) => {
+    // Potvrđeni plan je dovoljan. Nepoznat plan nije besplatan, jer bi potrošio trajni izbor.
+    if (e instanceof TierUnavailableError && tierAtLeast(e.knownTier, 'starter')) return e.knownTier
+    throw e
+  })
+  return { id: user.id, imaPlan: tierAtLeast(tier, 'starter') }
 }
 
 export async function GET() {

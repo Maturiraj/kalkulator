@@ -3,7 +3,7 @@
 import React from 'react';
 import {
   FORMULE, IZBORNI_PREDMETI, IZVORI, PROVJERE, POTVRDENI_STUDIJI, GODINA_PRAGA, STUDIJI,
-  chanceLabel, ocijeniStudij, studijKey,
+  chanceLabel, naDesetinku, ocijeniStudij, studijKey,
 } from './studiji';
 
 export const bod = (n) => (Number.isFinite(n) ? String(n).replace('.', ',') : '—');
@@ -50,7 +50,7 @@ function Dijelovi({ izracun }) {
       {izracun.dijelovi.map((d) => (
         <div key={d.naziv} className="izr-dio">
           <span>{d.naziv}</span>
-          <strong>{bod(Math.round(d.bodovi * 10) / 10)}<small> / {d.max}</small></strong>
+          <strong>{bod(naDesetinku(d.bodovi))}<small> / {d.max}</small></strong>
           <div className="izr-traka"><div style={{ width: `${(d.bodovi / d.max) * 100}%` }} /></div>
         </div>
       ))}

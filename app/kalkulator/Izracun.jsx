@@ -2,9 +2,9 @@
 
 import React from 'react';
 import {
-  FORMULE, IZBORNI_PREDMETI, IZVORI, PROVJERE, POTVRDENI_STUDIJI, GODINA_PRAGA, STUDIJI_2025,
+  FORMULE, IZBORNI_PREDMETI, IZVORI, PROVJERE, POTVRDENI_STUDIJI, GODINA_PRAGA, STUDIJI,
   chanceLabel, ocijeniStudij, studijKey,
-} from '@/lib/kalkulatorData';
+} from './studiji';
 
 export const bod = (n) => (Number.isFinite(n) ? String(n).replace('.', ',') : '—');
 export const razlika = (n) => (Number.isFinite(n) ? `${n > 0 ? '+' : ''}${bod(n)}` : '—');
@@ -58,12 +58,33 @@ function Dijelovi({ izracun }) {
   );
 }
 
+/** Besplatni izbor traži potvrdu jer se uz račun poslije ne mijenja. */
+function BesplatniIzbor({ studij, prijavljen, onPotvrdi }) {
+  const [pita, setPita] = React.useState(false);
+  const [salje, setSalje] = React.useState(false);
+  if (!pita) {
+    return (
+      <>
+        <button type="button" className="izr-otkljucaj" onClick={() => setPita(true)}>Prikaži prag i razliku besplatno</button>
+        <p className="izr-napomena">Vrijedi za jedan studij, onaj koji je sada odabran. Ostali su uz Standard ili Pro.</p>
+      </>
+    );
+  }
+  return (
+    <div role="group" aria-label="Potvrda besplatnog studija">
+      <p className="izr-napomena">Tvoj besplatni studij bit će <strong>{studij.studij} ({studij.grad})</strong>.{prijavljen ? ' Izbor se poslije ne može promijeniti.' : ' Kad se prijaviš, izbor potvrđuješ još jednom uz račun.'}</p>
+      <button type="button" className="izr-otkljucaj" disabled={salje} onClick={async () => { setSalje(true); await onPotvrdi(studij.studijKey); setSalje(false); }}>{salje ? 'Učitavam…' : 'Potvrdi studij'}</button>
+      <button type="button" className="izr-otkljucaj" disabled={salje} onClick={() => setPita(false)}>Odustani</button>
+    </div>
+  );
+}
+
 /** Odabrani studij: bodovi po službenoj formuli i koliko nedostaje do praga. */
-export function CiljaniStudij({ cilj, setCilj, studij, isPaid, besplatniStudij, onBesplatno, onPlan }) {
+export function CiljaniStudij({ cilj, setCilj, studij, pristup, prijavljen, onPlan }) {
   const i = studij?.izracun;
   const razlog = i && razlogBezSanse(i);
-  const vidiPrag = isPaid || (studij && besplatniStudij === studij.studijKey);
-  const besplatni = POTVRDENI_STUDIJI.find((s) => studijKey(s) === besplatniStudij);
+  const vidiPrag = Number.isFinite(studij?.prag);
+  const besplatni = POTVRDENI_STUDIJI.find((s) => studijKey(s) === pristup.odabrani);
   return (
     <div className="total-box">
       <label className="total-label" htmlFor="ciljani-studij">Bodovi za studij</label>
@@ -72,7 +93,7 @@ export function CiljaniStudij({ cilj, setCilj, studij, isPaid, besplatniStudij, 
         {POTVRDENI_STUDIJI.map((s) => <option key={studijKey(s)} value={studijKey(s)}>{s.studij}, {s.fakultet} ({s.grad})</option>)}
       </select>
       {!studij ? (
-        <p className="izr-napomena">Svaki fakultet boduje drukčije, pa zajednički zbroj ne postoji. Potvrđene formule imamo za {POTVRDENI_STUDIJI.length} od {STUDIJI_2025.length} studija.</p>
+        <p className="izr-napomena">Svaki fakultet boduje drukčije, pa zajednički zbroj ne postoji. Potvrđene formule imamo za {POTVRDENI_STUDIJI.length} od {STUDIJI.length} studija.</p>
       ) : (
         <>
           <div className="total-value" data-testid="cilj-bodovi">{bod(studij.mojiBodovi)}</div>
@@ -83,16 +104,20 @@ export function CiljaniStudij({ cilj, setCilj, studij, isPaid, besplatniStudij, 
               Prag {GODINA_PRAGA}.: <strong>{bod(studij.prag)}</strong>
               {studij.diff !== null && <> · <strong style={{ color: bojaSanse(studij.chance) }}>{studij.diff >= 0 ? `${bod(studij.diff)} iznad praga` : `nedostaje ti ${bod(-studij.diff)}`}</strong></>}
             </p>
+          ) : pristup.ucitava ? (
+            <p className="izr-napomena" role="status">Učitavam prag…</p>
+          ) : pristup.greska && (pristup.svi || !besplatni) ? (
+            <>
+              <p className="izr-upozorenje uvjet" role="alert">{pristup.greska}</p>
+              <button type="button" className="izr-otkljucaj" onClick={pristup.ponovi}>Pokušaj ponovno</button>
+            </>
           ) : besplatni ? (
             <>
-              <button type="button" className="izr-otkljucaj" onClick={onPlan}>🔒 Prag i razlika uz plan</button>
+              <button type="button" className="izr-otkljucaj" onClick={onPlan}>🔒 Prag i razlika uz Standard ili Pro</button>
               <p className="izr-napomena">Besplatni prikaz iskorišten je za studij {besplatni.studij} ({besplatni.grad}).</p>
             </>
           ) : (
-            <>
-              <button type="button" className="izr-otkljucaj" onClick={onBesplatno}>Prikaži prag i razliku besplatno</button>
-              <p className="izr-napomena">Vrijedi za jedan studij, onaj koji je sada odabran. Ostali su uz plan.</p>
-            </>
+            <BesplatniIzbor key={studij.studijKey} studij={studij} prijavljen={prijavljen} onPotvrdi={pristup.potvrdi} />
           )}
           <Dijelovi izracun={i} />
           <Napomene kljuc={studij.studijKey} />
@@ -228,7 +253,7 @@ const MODAL_FAKULTETI = [
 ];
 
 /** Unos prijemnog po dijelovima. Matura se uzima iz glavnog obrasca, formula je ista kao drugdje. */
-export function PrijemniKalkulator({ onClose, scores, setScore }) {
+export function PrijemniKalkulator({ onClose, scores, setScore, pragovi }) {
   const [aktivni, setAktivni] = React.useState(0);
   const [dijelovi, setDijelovi] = React.useState({});
   const { provjera, kljuc } = MODAL_FAKULTETI[aktivni];
@@ -240,7 +265,7 @@ export function PrijemniKalkulator({ onClose, scores, setScore }) {
   const provjere = { ...scores.provjere };
   if (nepotpuno) delete provjere[provjera];
   else provjere[provjera] = (zbroj / p.max) * 100;
-  const studij = ocijeniStudij(POTVRDENI_STUDIJI.find((s) => studijKey(s) === kljuc), { ...scores, provjere });
+  const studij = ocijeniStudij({ ...POTVRDENI_STUDIJI.find((s) => studijKey(s) === kljuc), prag: pragovi[kljuc] }, { ...scores, provjere });
   const smije = studij.diff !== null && !ispodMinimuma.length;
   const razlog = ispodMinimuma.length
     ? `Ispod minimuma od 40 %: ${ispodMinimuma.map((d) => d.naziv).join(', ')}.`

@@ -26,9 +26,10 @@ import { useAuth } from "@/lib/hooks/useAuth";
 import { isAiEndpointsEnabled } from "@/lib/config/featureFlags";
 import { usePageTracking } from "@/lib/hooks/usePageTracking";
 import {
-  STUDIJI_2025, FORMULE, GODINA_PRAGA, GRADOVI, POLJA, POTVRDENI_STUDIJI, PRAZNI_REZULTATI,
+  STUDIJI, FORMULE, GODINA_PRAGA, GRADOVI, POLJA, POTVRDENI_STUDIJI, PRAZNI_REZULTATI,
   chanceLabel, normalizirajRezultate, ocijeniStudij, studijKey, trenutniKljuc, uDosegu, zaokruzi,
-} from "@/lib/kalkulatorData";
+} from "./studiji";
+import { usePragovi } from "./usePragovi";
 import {
   CiljaniStudij, IZRACUN_CSS, PrijemniKalkulator, StudijModal, UnosMature, bod, bojaSanse, razlika, razlogBezSanse,
 } from "./Izracun";
@@ -151,6 +152,7 @@ body{background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif;min-
 .results-scroll{max-height:480px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
 
 .result-item{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--s2);margin-bottom:6px;transition:border-color .2s,background .2s;cursor:pointer}
+.result-item.bez-praga{grid-template-columns:minmax(0,1fr) auto auto}
 .result-item:hover{border-color:rgba(75,123,255,.3);background:var(--s3)}
 .result-item.chance-high{border-left:3px solid var(--green)}
 .result-item.chance-mid{border-left:3px solid var(--gold)}
@@ -409,9 +411,7 @@ body{background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif;min-
 .anketa-open-btn:hover{background:rgba(124,92,252,.16);border-color:rgba(124,92,252,.5)}
 
 /* ══ PAYWALL ══════════════════════════════════════════════════════════════ */
-.result-item.blurred{filter:blur(5px);user-select:none;pointer-events:none;opacity:.7}
 .results-paywall-wrap{position:relative}
-.results-fade{position:absolute;bottom:0;left:0;right:0;height:120px;background:linear-gradient(transparent,var(--s1));z-index:10;pointer-events:none;border-radius:0 0 14px 14px}
 .paywall-btn{padding:13px 28px;border-radius:12px;background:linear-gradient(135deg,var(--blue),var(--violet));border:none;color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;box-shadow:0 0 0 1px rgba(75,123,255,.28), 0 8px 32px rgba(75,123,255,.3);transition:transform .15s,box-shadow .15s;letter-spacing:.01em;width:100%;max-width:320px;margin:0 auto;display:block}
 .paywall-btn:hover{transform:translateY(-2px);box-shadow:0 0 0 1px rgba(75,123,255,.45), 0 22px 64px rgba(75,123,255,.45)}
 .paywall-login{margin-top:10px;font-size:12px;color:var(--muted);text-align:center}
@@ -612,7 +612,6 @@ const LS_KEY    = "maturix_favoriti";
 const LS_PROFIL = "maturix_profil";
 const LS_SCORES = "maturix_scores";
 const LS_CILJ   = "maturix_cilj";
-const LS_BESPLATNI = "maturix_besplatni_studij";
 const MAX_CMP   = 3;
 
 /* ─── Helperi ───────────────────────────────────────────────────────────── */
@@ -857,7 +856,7 @@ Odgovaraj kratko (2-4 rečenice), konkretno i na hrvatskom. Budi prijatan i moti
    Gumb se pojavljuje u paywall CTA i u zaključanim tabovima
 ══════════════════════════════════════════════════════════════════════════ */
 const PLAN_FEATURES = [
-  { label:`Pregled svih ${STUDIJI_2025.length} studija`, free:false, pro:true  },
+  { label:`Pregled svih ${STUDIJI.length} studija`, free:false, pro:true  },
   { label:"Razlika do praga po studiju",  free:false, pro:true  },
   { label:"Usporedba do 3 studija",       free:false, pro:true  },
   { label:"AI plan poboljšanja",          free:false, pro:true  },
@@ -1319,7 +1318,7 @@ Samo JSON, bez komentara.`;
               AI analizira tvoje interese
             </div>
             <div style={{fontSize:13,color:"var(--muted)",lineHeight:1.7,maxWidth:300}}>
-              Uspoređujem tvoje odgovore s <strong style={{color:"var(--txt)"}}>{STUDIJI_2025.length} studija</strong> i tvojim bodovima s mature...
+              Uspoređujem tvoje odgovore s <strong style={{color:"var(--txt)"}}>{STUDIJI.length} studija</strong> i tvojim bodovima s mature...
             </div>
             <div style={{display:"flex",gap:8,marginTop:8}}>
               {[0,1,2].map(i=>(
@@ -1462,13 +1461,12 @@ function KalkulatorInner() {
   usePageTracking('kalkulator')
   const router       = useRouter();
   const searchParams = useSearchParams();
-  const { user, isPaid, isPro } = useAuth()
+  const { user, isPaid, isPro, loading: authLoading, planResolved = true } = useAuth()
   const aiEnabled = isAiEndpointsEnabled();
   // SSR-safe početne vrijednosti — sve što ovisi o pregledniku (URL, localStorage)
   // učitava se tek nakon montiranja, da prvi klijentski render bude identičan SSR-u.
   const [hydrated, setHydrated] = useState(false);
   const [odabraniCilj, setOdabraniCilj] = useState(null);
-  const [besplatniStudij, setBesplatniStudij] = useState(null);
   const [scores, setScores] = useState(PRAZNI_REZULTATI);
   const [profil, setProfil] = useState(DEFAULT_PROFIL);
   const [simDelta,    setSimDelta]    = useState(NULTA_SIMULACIJA);
@@ -1503,6 +1501,9 @@ function KalkulatorInner() {
   const [isAmbassador, setIsAmbassador] = useState(false);
 
   const [favoriti, setFavoriti] = useState(()=>new Set());
+  // Prag dolazi s poslužitelja, samo za studije na koje korisnik ima pravo.
+  const pristup = usePragovi({ userId:user?.id, isPaid, spremno:hydrated&&!authLoading&&(!user||planResolved) });
+  const { svi:sviPragovi, pragovi } = pristup;
 
   // ── Jednokratno učitavanje iz preglednika (URL + localStorage) nakon montiranja ──
   useEffect(() => {
@@ -1510,8 +1511,6 @@ function KalkulatorInner() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- podaci preglednika smiju se čitati tek nakon hidracije
     setScores(urlData?.scores ?? normalizirajRezultate(loadLS(LS_SCORES, null)));
     setOdabraniCilj(loadLS(LS_CILJ, null));
-    const besplatni = loadLS(LS_BESPLATNI, null);
-    if (Object.hasOwn(FORMULE, besplatni ?? "")) setBesplatniStudij(besplatni);
     // Ukinuti obrazac za obavijesti spremao je e-mail samo ovdje i nikad ga nije slao.
     try { localStorage.removeItem("maturiraj_notif"); } catch {}
     setProfil(loadLS(LS_PROFIL, DEFAULT_PROFIL));
@@ -1556,7 +1555,7 @@ function KalkulatorInner() {
   const handleAiPlan = useCallback(async()=>{
     if(!isPro){ setShowPlanModal(true); return; }
     setAiLoading(true);setAiPlan("");
-    const top5=STUDIJI_2025.map(s=>ocijeniStudij(s,scores)).filter(uDosegu).sort((a,b)=>b.diff-a.diff).slice(0,5);
+    const top5=STUDIJI.map(s=>ocijeniStudij({...s,prag:pragovi[studijKey(s)]},scores)).filter(uDosegu).sort((a,b)=>b.diff-a.diff).slice(0,5);
     const izborni=[1,2,3].filter(n=>scores[`izb${n}Predmet`]).map(n=>`${scores[`izb${n}Predmet`]} ${scores[`izb${n}`]}%`).join(", ")||"nema";
     const prompt=`Ti si savjetnik za upis na fakultet u Hrvatskoj. Maturant ima:\nProsjek: ${scores.prosjek}/5.0\nHrvatski: ${scores.hr}%\nMatematika: ${scores.mat}% (${scores.matRazina||"razina nije unesena"})\nStrani: ${scores.strani}% (${scores.straniRazina||"razina nije unesena"})\nIzborni: ${izborni}\n\nStudiji s potvrđenom formulom:\n${top5.map((s,i)=>`${i+1}. ${s.studij} (${s.grad}): prag ${s.prag}, bodovi ${s.mojiBodovi}, razlika ${razlika(s.diff)}`).join("\n")||"nema"}\n\nNapiši konkretan plan poboljšanja u 3-4 odlomka na hrvatskom. Koristi samo navedene brojke.`;
     try{
@@ -1565,7 +1564,7 @@ function KalkulatorInner() {
       setAiPlan(await readSSEStream(r)||"Greška.");
     }catch{setAiPlan("Greška u spajanju.");}
     setAiLoading(false);
-  },[scores, isPro]);
+  },[scores, isPro, pragovi]);
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     if (!hydrated) return;
@@ -1628,7 +1627,7 @@ function KalkulatorInner() {
   },[restoreSnapshot]);
 
   const { prosjek } = scores;
-  const allStudiji = useMemo(()=>STUDIJI_2025.map(s=>({...ocijeniStudij(s,scores),isFav:favoriti.has(studijKey(s))})),[scores,favoriti]);
+  const allStudiji = useMemo(()=>STUDIJI.map(s=>({...ocijeniStudij({...s,prag:pragovi[studijKey(s)]},scores),isFav:favoriti.has(studijKey(s))})),[scores,favoriti,pragovi]);
 
   // Ciljani studij: izričit odabir, inače prvi favorit s potvrđenom formulom.
   const ciljKey = Object.hasOwn(FORMULE,odabraniCilj??"") ? odabraniCilj : [...favoriti].find(k=>Object.hasOwn(FORMULE,k)) ?? null;
@@ -1646,13 +1645,6 @@ function KalkulatorInner() {
   const simPromjena = Object.values(simDelta).some(v=>v>0);
   const simGain = cilj ? zaokruzi(simCilj.mojiBodovi-cilj.mojiBodovi) : 0;
   const simUnlocked = useMemo(()=>allStudiji.filter(s=>s.chance==="none"||s.chance==="low").map(s=>ocijeniStudij(s,simScores)).filter(s=>s.chance==="high"||s.chance==="mid"),[allStudiji,simScores]);
-
-  // Bez plana prag i razlika vide se za jedan studij, po izričitom odabiru.
-  const otkljucajBesplatno = () => {
-    if (besplatniStudij || !ciljKey) return;
-    setBesplatniStudij(ciljKey);
-    try { localStorage.setItem(LS_BESPLATNI, JSON.stringify(ciljKey)); } catch {}
-  };
 
   // Glasovni unos — Web Speech API
   const startVoice = useCallback((fieldKey) => {
@@ -1726,17 +1718,17 @@ function KalkulatorInner() {
     let list=[...allStudiji];
     if(onlyFavs)list=list.filter(s=>s.isFav);
     if(showOnly==="fav")list=list.filter(s=>s.isFav);
-    else if(showOnly!=="sve")list=list.filter(s=>s.chance===showOnly);
+    else if(showOnly!=="sve"&&sviPragovi)list=list.filter(s=>s.chance===showOnly);
     if(search){const q=search.toLowerCase();list=list.filter(s=>s.studij.toLowerCase().includes(q)||s.fakultet.toLowerCase().includes(q)||s.grad.toLowerCase().includes(q));}
     if(polje!=="Sva polja")list=list.filter(s=>s.polje===polje);
     if(grad!=="Svi gradovi")list=list.filter(s=>s.grad===grad);
     list.sort((a,b)=>{
       if(a.isFav&&!b.isFav)return -1;if(!a.isFav&&b.isFav)return 1;
-      if(sort==="prag")return b.prag-a.prag;if(sort==="naziv")return a.studij.localeCompare(b.studij);
+      if(sort==="prag"&&sviPragovi)return b.prag-a.prag;if(sort==="naziv"||!sviPragovi)return a.studij.localeCompare(b.studij);
       const o={high:0,mid:1,low:2,none:3};const red=s=>s.izracun.status==="nepotvrdeno"?5:o[s.chance]??4;return red(a)-red(b)||(b.diff??-1000)-(a.diff??-1000)||b.prag-a.prag;
     });
     return list;
-  },[allStudiji,search,polje,grad,sort,showOnly,onlyFavs]);
+  },[allStudiji,search,polje,grad,sort,showOnly,onlyFavs,sviPragovi]);
 
   const vizStudiji = useMemo(()=>{
     let list=[...allStudiji];
@@ -1865,7 +1857,7 @@ function KalkulatorInner() {
                   <span>{voiceText}</span>
                 </div>
               )}
-              <CiljaniStudij cilj={ciljKey} setCilj={setOdabraniCilj} studij={cilj} isPaid={isPaid} besplatniStudij={besplatniStudij} onBesplatno={otkljucajBesplatno} onPlan={()=>setShowPlanModal(true)}/>
+              <CiljaniStudij cilj={ciljKey} setCilj={setOdabraniCilj} studij={cilj} pristup={pristup} prijavljen={!!user} onPlan={()=>setShowPlanModal(true)}/>
             </div>
 
             {/* ── KLJUČNI DATUMI ── */}
@@ -1923,7 +1915,7 @@ function KalkulatorInner() {
             {rightTab==="pregled"&&(
               <>
                 <div style={{display:"flex",gap:6,marginBottom:16,flexWrap:"wrap"}}>
-                  {[{key:"sve",label:"Svi",count:STUDIJI_2025.length,color:"var(--muted)"},{key:"high",label:"Dobra šansa",count:counts.high,color:"var(--green)"},{key:"mid",label:"Granično",count:counts.mid,color:"var(--gold)"},{key:"low",label:"Rizično",count:counts.low,color:"var(--red)"},{key:"unknown",label:"Bez izračuna",count:counts.unknown,color:"var(--muted)"},{key:"fav",label:"Favoriti ♥",count:counts.fav,color:"var(--pink)",isFavTab:true}].map(({key,label,count,color,isFavTab})=>(
+                  {[{key:"sve",label:"Svi",count:STUDIJI.length,color:"var(--muted)"},{key:"high",label:"Dobra šansa",count:counts.high,color:"var(--green)"},{key:"mid",label:"Granično",count:counts.mid,color:"var(--gold)"},{key:"low",label:"Rizično",count:counts.low,color:"var(--red)"},{key:"unknown",label:"Bez izračuna",count:counts.unknown,color:"var(--muted)"},{key:"fav",label:"Favoriti ♥",count:counts.fav,color:"var(--pink)",isFavTab:true}].filter(({key})=>sviPragovi||key==="sve"||key==="fav").map(({key,label,count,color,isFavTab})=>(
                     <button key={key} className={`tab-btn ${isFavTab?"fav-tab":""} ${showOnly===key?"active":""}`} onClick={()=>{setShowOnly(key);setOnlyFavs(key==="fav");}} style={{flex:1,textAlign:"center",minWidth:60}}>
                       <div style={{color,fontSize:16,fontWeight:700,fontFamily:"'Fraunces',serif",lineHeight:1}}>{count}</div>
                       <div style={{fontSize:10,marginTop:2}}>{label}</div>
@@ -1939,7 +1931,7 @@ function KalkulatorInner() {
                   </div>
                 )}
 
-                {compareList.length>0&&(
+                {sviPragovi&&compareList.length>0&&(
                   <button onClick={()=>setShowCompare(true)} style={{width:"100%",marginBottom:12,padding:"9px 14px",borderRadius:10,background:"rgba(45,207,190,.1)",border:"1px solid rgba(45,207,190,.3)",color:"var(--teal)",font:"600 13px 'DM Sans',sans-serif",cursor:"pointer"}}>
                     ⚖️ Usporedi {compareList.length} {compareList.length===1?"studij":"studija"} →
                   </button>
@@ -1977,12 +1969,12 @@ function KalkulatorInner() {
 
                 <div className="sort-row">
                   <span className="sort-label">Sortiranje:</span>
-                  {[{key:"chance",label:"Po šansi"},{key:"prag",label:"Po pragu"},{key:"naziv",label:"Abecedno"}].map(({key,label})=>(
-                    <button key={key} className={`sort-btn ${sort===key?"active":""}`} onClick={()=>setSort(key)}>{label}</button>
+                  {[{key:"chance",label:"Po šansi"},{key:"prag",label:"Po pragu"},{key:"naziv",label:"Abecedno"}].filter(({key})=>sviPragovi||key==="naziv").map(({key,label})=>(
+                    <button key={key} className={`sort-btn ${sort===key||!sviPragovi?"active":""}`} onClick={()=>setSort(key)}>{label}</button>
                   ))}
                 </div>
 
-                <div className="results-count">{isPaid?<>Prikazano <strong>{filtered.length}</strong> studija</>:<>Pronađeno <strong>{filtered.length}</strong> studija — otključaj s planom</>} — <span style={{fontSize:11,color:"var(--muted)"}}>klikni na studij za detalje</span></div>
+                <div className="results-count">Prikazano <strong>{filtered.length}</strong> studija — <span style={{fontSize:11,color:"var(--muted)"}}>{pristup.ucitava?"učitavam pragove…":sviPragovi?"klikni na studij za detalje":"klikni na studij s izračunom da vidiš svoje bodove"}</span></div>
 
                 <div className="results-paywall-wrap" style={{position:"relative"}}>
                 <div className="results-scroll">
@@ -1992,11 +1984,26 @@ function KalkulatorInner() {
                     <div className="empty-state"><div className="icon">🔍</div><p>Nema rezultata.</p></div>
                   ):(
                     filtered.map((s,i)=>{
+                      const favGumb=<button className={`fav-btn ${s.isFav?"active":""}`} aria-label={s.isFav?"Ukloni iz favorita":"Dodaj u favorite"} onClick={()=>toggleFav(s.studijKey)}>{s.isFav?"♥":"♡"}</button>;
+                      // Bez plana popis je neutralan: bez praga, razlike i šanse.
+                      if(!sviPragovi){
+                        const imaIzracun=Object.hasOwn(FORMULE,s.studijKey);
+                        return(
+                          <div key={s.studijKey} className={`result-item bez-praga${s.isFav?" is-fav":""}`} style={imaIzracun?undefined:{cursor:"default"}} onClick={()=>{if(imaIzracun){setOdabraniCilj(s.studijKey);document.getElementById("ciljani-studij")?.scrollIntoView?.({behavior:"smooth",block:"center"});}}}>
+                            <div>
+                              <div className="result-name">{s.studij}</div>
+                              <div className="result-fak">{s.fakultet}·<span style={{fontSize:10,opacity:.7}}>{s.grad}</span></div>
+                            </div>
+                            <span className="chance-badge unknown">{imaIzracun?"Izračun dostupan":"Bez izračuna"}</span>
+                            <div onClick={e=>e.stopPropagation()}>{favGumb}</div>
+                          </div>
+                        );
+                      }
                       const pct=s.diff===null?0:Math.min(100,(s.mojiBodovi/s.prag)*100);
                       const bc=bojaSanse(s.chance);
                       const inComp=compareList.some(c=>c.studijKey===s.studijKey);
                       return(
-                        <div key={i} className={`result-item chance-${s.chance}${s.isFav?" is-fav":""}${!isPaid?" blurred":""}`} onClick={()=>{if(!isPaid)return;setStudijModal(s);}}>
+                        <div key={i} className={`result-item chance-${s.chance}${s.isFav?" is-fav":""}`} onClick={()=>setStudijModal(s)}>
                           <div>
                             <div className="result-name">{s.studij}</div>
                             <div className="result-fak">{s.fakultet}·<span style={{fontSize:10,opacity:.7}}>{s.grad}</span></div>
@@ -2015,7 +2022,7 @@ function KalkulatorInner() {
                           </div>
                           <span className={`chance-badge ${s.chance}`}>{chanceLabel(s.chance,s.izracun.status)}</span>
                           <div style={{display:"flex",flexDirection:"column",gap:4}} onClick={e=>e.stopPropagation()}>
-                            <button className={`fav-btn ${s.isFav?"active":""}`} onClick={()=>toggleFav(s.studijKey)}>{s.isFav?"♥":"♡"}</button>
+                            {favGumb}
                             <button className={`compare-btn ${inComp?"in-compare":""}`} onClick={()=>toggleCmp(s)} disabled={!inComp&&compareList.length>=MAX_CMP}>{inComp?"✓":"⚖️"}</button>
                           </div>
                         </div>
@@ -2023,20 +2030,25 @@ function KalkulatorInner() {
                     })
                   )}
                 </div>
-                {!isPaid&&(
+                {!sviPragovi&&!pristup.ucitava&&isPaid&&(
+                  <div className="notice" role="alert" style={{marginTop:12}}>
+                    {pristup.greska??"Tvoj plan još nije potvrđen na poslužitelju."}{" "}
+                    <button type="button" className="izr-otkljucaj" onClick={pristup.ponovi}>Pokušaj ponovno</button>
+                  </div>
+                )}
+                {!sviPragovi&&!pristup.ucitava&&!isPaid&&(
                   <>
-                    <div className="results-fade"/>
                     <div style={{position:"relative",zIndex:20,padding:"20px 16px 4px",textAlign:"center"}}>
                       <div style={{padding:"24px 24px 28px",background:"linear-gradient(135deg,rgba(75,123,255,.1),rgba(124,92,252,.07))",border:"1px solid rgba(75,123,255,.25)",borderRadius:16,backdropFilter:"blur(4px)"}}>
                         <div style={{fontSize:32,marginBottom:12}}>🔒</div>
                         <div style={{fontFamily:"'Fraunces',serif",fontSize:20,fontWeight:700,color:"var(--txt)",marginBottom:8}}>
-                          Još <strong style={{color:"var(--blue)"}}>{filtered.length}</strong> studija čeka na tebe
+                          Prag i razlika za sve studije
                         </div>
                         <div style={{fontSize:12,color:"var(--muted)",lineHeight:1.7,marginBottom:20,maxWidth:300,margin:"0 auto 20px"}}>
-                          Otključaj svih {filtered.length} studija i puni pregled šansi uz Standard ili Pro plan.
+                          Uz Standard ili Pro vidiš pragove, svoju razliku i šansu za sve studije na popisu.
                         </div>
                         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"6px 16px",marginBottom:24,textAlign:"left",maxWidth:280,margin:"0 auto 24px"}}>
-                          {[`${STUDIJI_2025.length} studija s pragovima`,`Šansa za ${POTVRDENI_STUDIJI.length} studija s potvrđenom formulom`,"Službeni izvori za svaki prag","Favoriti i usporedba"].map(f=>(
+                          {[`${STUDIJI.length} studija s pragovima`,`Šansa za ${POTVRDENI_STUDIJI.length} studija s potvrđenom formulom`,"Službeni izvori za svaki prag","Favoriti i usporedba"].map(f=>(
                             <div key={f} style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:"var(--txt)"}}>
                               <span style={{color:"var(--blue)",fontWeight:700,flexShrink:0}}>✓</span>{f}
                             </div>
@@ -2253,7 +2265,7 @@ function KalkulatorInner() {
       {showAnketa&&<AnketaInteresa onClose={()=>setShowAnketa(false)} allStudiji={allStudiji} cilj={cilj}/>}
 
       {/* ── PRIJEMNI KALKULATOR MODAL ── */}
-      {showPrijemni&&<PrijemniKalkulator onClose={()=>setShowPrijemni(false)} scores={scores} setScore={setScore}/>}
+      {showPrijemni&&<PrijemniKalkulator onClose={()=>setShowPrijemni(false)} scores={scores} setScore={setScore} pragovi={pragovi}/>}
 
       {/* ── AI CHAT FAB — sakriven dok AI_ENDPOINTS_ENABLED nije true ── */}
       {aiEnabled && (

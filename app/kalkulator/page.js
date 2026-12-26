@@ -19,7 +19,7 @@
    Automatski se čita od Next.js — nema potrebe za dodatnom konfiguracijom.
 ═══════════════════════════════════════════════════════════════════════════ */
 
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useClientState } from "@/lib/hooks/useClientState";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -555,6 +555,8 @@ body{background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif;min-
 .kb-close-btn:hover{border-color:var(--txt);color:var(--txt)}
 
 /* ══ SHARE FAB + MODAL ══════════════════════════════════════════════════════ */
+@media(hover:none){.kb-gumb{display:none!important}}
+@media(max-width:600px){[data-cita-plan] :is(.chat-fab,.share-fab,.theme-toggle,.kb-gumb){display:none!important}}
 .share-fab{position:fixed;bottom:84px;right:20px;z-index:200;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--violet));border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 4px 20px rgba(75,123,255,.4);transition:transform .2s,box-shadow .2s}
 .share-fab:hover{transform:scale(1.08);box-shadow:0 6px 28px rgba(75,123,255,.55)}
 @media(max-width:600px){.share-fab{bottom:90px;right:14px;width:48px;height:48px;font-size:18px}}
@@ -838,6 +840,18 @@ const PLAN_FEATURES = [
   ["Prijemni po dijelovima",                "—", "—", "✓"],
   ["AI plan, AI upisnik i anketa interesa", "—", "—", "✓"],
 ];
+
+/** Dok je tekst plana na zaslonu mobitela, plutajući gumbi se sklanjaju da ga ne prekriju. */
+function AiPlanTekst({ children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const korijen = document.documentElement;
+    const promatrac = new IntersectionObserver(([e]) => korijen.toggleAttribute("data-cita-plan", e.isIntersecting));
+    promatrac.observe(ref.current);
+    return () => { promatrac.disconnect(); korijen.removeAttribute("data-cita-plan"); };
+  }, []);
+  return <div className="ai-plan-output" ref={ref}>{children}</div>;
+}
 
 function PlanUsporedbaModal({ onClose, onGoToPro }) {
   return (
@@ -2093,7 +2107,7 @@ function KalkulatorInner() {
                   <button className="ai-plan-btn" onClick={handleAiPlan} disabled={aiLoading}>
                     {aiLoading?<><span>Generira se...</span><span className="typing"/></>:<><span>✨</span><span>{aiPlan?"Generiraj novi plan":"Generiraj moj plan poboljšanja"}</span></>}
                   </button>
-                  {aiPlan&&<div className="ai-plan-output">{aiPlan}</div>}
+                  {aiPlan&&<AiPlanTekst>{aiPlan}</AiPlanTekst>}
                 </div>
                 )}
               </>
@@ -2254,6 +2268,7 @@ function KalkulatorInner() {
 
       {/* ── KEYBOARD HINT ── */}
       <button
+        className="kb-gumb"
         onClick={()=>setShowKb(true)}
         title="Prečaci tipkovnice (?)"
         style={{

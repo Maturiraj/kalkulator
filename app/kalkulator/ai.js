@@ -7,10 +7,10 @@ export async function pitajAi({ system, messages }) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ system, messages }),
-  });
+  }).catch(() => { throw new PorukaUceniku('Nema veze s poslužiteljem. Provjeri internet i pokušaj ponovno.'); });
   if (!res.ok) {
     const odgovor = await res.json().catch(() => null);
-    if (res.status === 429 && typeof odgovor?.error === 'string') throw new PorukaUceniku(odgovor.error);
+    if ((res.status === 429 || odgovor?.code === 'TIER_UNAVAILABLE') && typeof odgovor?.error === 'string') throw new PorukaUceniku(odgovor.error);
     throw new Error(`/api/ai ${res.status}`);
   }
   const tekst = await procitajTok(res.body);
@@ -40,5 +40,5 @@ async function procitajTok(tijelo) {
   return tekst;
 }
 
-export const porukaGreske = (e, zadano = 'AI trenutačno nije dostupan. Provjeri internet i pokušaj ponovno.') =>
+export const porukaGreske = (e, zadano = 'AI trenutačno nije dostupan. Pokušaj ponovno za nekoliko trenutaka.') =>
   (e instanceof PorukaUceniku ? e.message : zadano);

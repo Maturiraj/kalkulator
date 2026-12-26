@@ -1,4 +1,4 @@
-// Jedini izvor formula i pravila izračuna. Pragovi su u lib/kalkulatorData.js.
+// Jedini izvor formula i pravila izračuna. Pragovi su u pragovi2025.js.
 //
 // Pravila (opći dio natječaja Sveučilišta u Zagrebu, isto vrijedi i za FESB):
 //   bodovi = postignuti rezultat / najveći mogući rezultat × najveći broj bodova

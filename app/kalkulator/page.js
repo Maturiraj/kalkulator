@@ -30,6 +30,7 @@ import {
   chanceLabel, normalizirajRezultate, ocijeniStudij, studijKey, trenutniKljuc, uDosegu, zaokruzi,
 } from "./studiji";
 import { usePragovi } from "./usePragovi";
+import { pitajAi, porukaGreske } from "./ai";
 import {
   CiljaniStudij, IZRACUN_CSS, PrijemniKalkulator, StudijModal, UnosMature, bod, bojaSanse, razlika, razlogBezSanse,
 } from "./Izracun";
@@ -626,23 +627,6 @@ function loadLS(k,fb){
   try{const v=localStorage.getItem(k);return v?JSON.parse(v):fb;}catch{return fb;}
 }
 
-/* ─── Helper: čita SSE stream iz /api/ai i vraća puni tekst ─────────────── */
-async function readSSEStream(response) {
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    for (const line of decoder.decode(value).split("\n")) {
-      if (line.startsWith("data: ")) {
-        try { text += JSON.parse(line.slice(6))?.delta?.text || ""; } catch {}
-      }
-    }
-  }
-  return text;
-}
-
 /* ══ KEYBOARD SHORTCUTS MODAL ══════════════════════════════════════════════ */
 
 /* ══ KEYBOARD SHORTCUTS MODAL ══════════════════════════════════════════════ */
@@ -699,7 +683,6 @@ function KeyboardShortcutsModal({ onClose }) {
 
 /* ══ AI UPISNIK CHAT ════════════════════════════════════════════════════════
    Korisnik razgovara s AI savjetnikom koji zna njihove bodove i favourite.
-   Koristi Anthropic API (claude-sonnet-4-20250514)
 ════════════════════════════════════════════════════════════════════════════ */
 const CHAT_CHIPS = [
   "Koji studij mi najviše odgovara?",
@@ -760,19 +743,10 @@ Odgovaraj kratko (2-4 rečenice), konkretno i na hrvatskom. Budi prijatan i moti
     }));
 
     try {
-      const res = await fetch("/api/ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          system: systemPrompt,
-          messages: [...history, { role: "user", content: q }],
-        }),
-      });
-      if (!res.ok) throw new Error("API error");
-      const aiText = await readSSEStream(res);
+      const aiText = await pitajAi({ system: systemPrompt, messages: [...history, { role: "user", content: q }] });
       setMsgs(m => [...m, { role: "ai", text: aiText }]);
-    } catch {
-      setMsgs(m => [...m, { role: "ai", text: "Greška u spajanju. Provjeri internet i pokušaj opet." }]);
+    } catch (e) {
+      setMsgs(m => [...m, { role: "ai", text: porukaGreske(e) }]);
     }
     setLoading(false);
   }, [input, loading, msgs, cilj, scores, allStudiji, favoriti]);
@@ -1224,23 +1198,17 @@ Odgovori u JSON formatu:
 Samo JSON, bez komentara.`;
 
     try {
-      const res = await fetch("/api/ai", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({
-          system: "Odgovaraj SAMO u validnom JSON formatu. Bez komentara, bez markdown blokova.",
-          messages: [{role: "user", content: prompt}]
-        })
+      const tekst = await pitajAi({
+        system: "Odgovaraj SAMO u validnom JSON formatu. Bez komentara, bez markdown blokova.",
+        messages: [{role: "user", content: prompt}],
       });
-      if (!res.ok) throw new Error("API error");
-      const tekst = await readSSEStream(res) || "[]";
       // Parse JSON
       const clean = tekst.replace(/```json|```/g, "").trim();
       const parsed = JSON.parse(clean);
       setRezultati(parsed);
       setFaza("rezultati");
-    } catch {
-      setAiTekst("Greška pri generiranju preporuka. Pokušaj ponovo.");
+    } catch (e) {
+      setAiTekst(porukaGreske(e, "Preporuke trenutačno nisu dostupne. Pokušaj ponovno."));
       setFaza("rezultati");
     }
   };
@@ -1562,10 +1530,8 @@ function KalkulatorInner() {
     const izborni=[1,2,3].filter(n=>scores[`izb${n}Predmet`]).map(n=>`${scores[`izb${n}Predmet`]} ${scores[`izb${n}`]}%`).join(", ")||"nema";
     const prompt=`Ti si savjetnik za upis na fakultet u Hrvatskoj. Maturant ima:\nProsjek: ${scores.prosjek}/5.0\nHrvatski: ${scores.hr}%\nMatematika: ${scores.mat}% (${scores.matRazina||"razina nije unesena"})\nStrani: ${scores.strani}% (${scores.straniRazina||"razina nije unesena"})\nIzborni: ${izborni}\n\nStudiji s potvrđenom formulom:\n${top5.map((s,i)=>`${i+1}. ${s.studij} (${s.grad}): prag ${s.prag}, bodovi ${s.mojiBodovi}, razlika ${razlika(s.diff)}`).join("\n")||"nema"}\n\nNapiši konkretan plan poboljšanja u 3-4 odlomka na hrvatskom. Koristi samo navedene brojke.`;
     try{
-      const r=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({system:null,messages:[{role:"user",content:prompt}]})});
-      if(!r.ok)throw new Error("API error");
-      setAiPlan(await readSSEStream(r)||"Greška.");
-    }catch{setAiPlan("Greška u spajanju.");}
+      setAiPlan(await pitajAi({system:null,messages:[{role:"user",content:prompt}]}));
+    }catch(e){setAiPlan(porukaGreske(e));}
     setAiLoading(false);
   },[scores, isPro, pragovi, sviPragovi]);
   useEffect(() => {

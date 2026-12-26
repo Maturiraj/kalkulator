@@ -26,52 +26,15 @@ import { useAuth } from "@/lib/hooks/useAuth";
 import { isAiEndpointsEnabled } from "@/lib/config/featureFlags";
 import { usePageTracking } from "@/lib/hooks/usePageTracking";
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, ReferenceLine,
-  RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
-} from "recharts";
-import {
-  STUDIJI_2025, calcTotal, getChance, chanceLabel, POLJA, GRADOVI, PRAG_2023, getPercentil, percentilLabel,
+  STUDIJI_2025, FORMULE, GODINA_PRAGA, GRADOVI, POLJA, POTVRDENI_STUDIJI, PRAZNI_REZULTATI,
+  chanceLabel, normalizirajRezultate, ocijeniStudij, studijKey, trenutniKljuc, uDosegu, zaokruzi,
 } from "@/lib/kalkulatorData";
+import {
+  CiljaniStudij, IZRACUN_CSS, PrijemniKalkulator, StudijModal, UnosMature, bod, bojaSanse, razlika, razlogBezSanse,
+} from "./Izracun";
+import { buildShareUrl, parseShareUrl } from "./poveznica";
 import KartaHrvatske from "./KartaHrvatske";
 
-/* ─── Povijesni pragovi (2021-2025) ─────────────────────────────────────── */
-const POVIJEST = {
-  "Medicina_Zagreb":                          { 2021:958.1, 2022:961.0, 2023:962.4, 2024:960.0, 2025:962.0 },
-  "Farmacija_Zagreb":                         { 2021:820.0, 2022:840.0, 2023:878.5, 2024:750.0, 2025:673.8 },
-  "Logopedija_Zagreb":                        { 2021:820.0, 2022:845.0, 2023:870.8, 2024:840.0, 2025:831.3 },
-  "Rehabilitacija_Zagreb":                    { 2021:760.0, 2022:790.0, 2023:811.1, 2024:785.0, 2025:779.0 },
-  "Socijalna pedagogija_Zagreb":              { 2021:720.0, 2022:750.0, 2023:781.9, 2024:760.0, 2025:761.4 },
-  "Dentalna medicina_Rijeka":                 { 2021:580.0, 2022:610.0, 2023:627.2, 2024:640.0, 2025:651.5 },
-  "Elektrotehnika i IT i Računarstvo_Zagreb": { 2021:720.0, 2022:740.0, 2023:775.3, 2024:758.0, 2025:739.2 },
-  "Mehatronika i robotika_Zagreb":            { 2021:630.0, 2022:655.0, 2023:680.0, 2024:690.0, 2025:686.1 },
-  "Strojarstvo_Zagreb":                       { 2021:460.0, 2022:475.0, 2023:490.0, 2024:508.0, 2025:518.1 },
-  "Brodogradnja_Zagreb":                      { 2021:430.0, 2022:445.0, 2023:462.0, 2024:430.0, 2025:423.2 },
-  "Arhitektura i urbanizam_Zagreb":           { 2021:640.0, 2022:660.0, 2023:675.8, 2024:658.0, 2025:642.7 },
-  "Dizajn_Zagreb":                            { 2021:650.0, 2022:670.0, 2023:692.4, 2024:688.0, 2025:684.1 },
-  "Građevinarstvo_Zagreb":                    { 2021:500.0, 2022:515.0, 2023:535.0, 2024:525.0, 2025:520.0 },
-  "Matematika_Zagreb":                        { 2021:780.0, 2022:795.0, 2023:812.0, 2024:805.0, 2025:800.0 },
-  "Fizika_Zagreb":                            { 2021:710.0, 2022:725.0, 2023:748.0, 2024:742.0, 2025:740.0 },
-  "Biologija_Zagreb":                         { 2021:680.0, 2022:695.0, 2023:710.0, 2024:708.0, 2025:705.0 },
-  "Kemija_Zagreb":                            { 2021:640.0, 2022:658.0, 2023:680.0, 2024:668.0, 2025:660.0 },
-  "Molekularna biologija_Zagreb":             { 2021:720.0, 2022:738.0, 2023:756.0, 2024:748.0, 2025:745.0 },
-  "Poslovna ekonomija_Zagreb":                { 2021:480.0, 2022:492.0, 2023:508.8, 2024:495.0, 2025:485.7 },
-  "Ekonomija_Zagreb":                         { 2021:450.0, 2022:462.0, 2023:472.4, 2024:468.0, 2025:465.7 },
-  "Pravo_Zagreb":                             { 2021:600.0, 2022:615.0, 2023:630.0, 2024:628.0, 2025:625.0 },
-  "Socijalni rad_Zagreb":                     { 2021:690.0, 2022:705.0, 2023:720.0, 2024:718.0, 2025:715.0 },
-  "Politologija_Zagreb":                      { 2021:660.0, 2022:675.0, 2023:694.0, 2024:620.0, 2025:615.9 },
-  "Novinarstvo_Zagreb":                       { 2021:710.0, 2022:725.0, 2023:742.0, 2024:630.0, 2025:623.3 },
-  "Psihologija_Zagreb":                       { 2021:790.0, 2022:805.0, 2023:820.0, 2024:718.0, 2025:715.4 },
-  "Kineziologija (Izobrazba trenera)_Zagreb": { 2021:880.0, 2022:895.0, 2023:910.0, 2024:906.0, 2025:905.0 },
-  "Veterinarska medicina_Zagreb":             { 2021:750.0, 2022:765.0, 2023:780.0, 2024:780.0, 2025:780.0 },
-  "Promet_Zagreb":                            { 2021:450.0, 2022:462.0, 2023:480.0, 2024:422.0, 2025:420.0 },
-  "Aeronautika_Zagreb":                       { 2021:510.0, 2022:525.0, 2023:545.0, 2024:582.0, 2025:580.0 },
-  "Informatika_Varaždin":                     { 2021:450.0, 2022:462.0, 2023:477.5, 2024:478.0, 2025:477.5 },
-};
-
-const YEARS = [2021, 2022, 2023, 2024, 2025];
-
-/* ─── CSS ───────────────────────────────────────────────────────────────── */
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;0,9..144,700;1,9..144,400&family=DM+Sans:wght@300;400;500;600&display=swap');
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -196,12 +159,6 @@ body{background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif;min-
 .result-item.is-fav{background:rgba(244,114,182,.04)}
 .result-name{font-size:13px;font-weight:500;color:var(--txt)}
 .result-fak{font-size:11px;color:var(--muted);margin-top:2px}
-.trend-row{display:flex;align-items:center;gap:6px;margin-top:4px}
-.trend-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:6px;font-size:10px;font-weight:700;white-space:nowrap}
-.trend-badge.up{background:rgba(240,92,92,.12);color:var(--red)}
-.trend-badge.down{background:rgba(62,207,110,.12);color:var(--green)}
-.trend-badge.flat{background:rgba(123,130,160,.1);color:var(--muted)}
-.trend-badge.new{background:rgba(75,123,255,.12);color:var(--blue)}
 .diff-bar-wrap{display:flex;align-items:center;gap:6px;margin-top:4px}
 .diff-bar-bg{flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden}
 .diff-bar-fill{height:100%;border-radius:2px;transition:width .3s}
@@ -209,7 +166,6 @@ body{background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif;min-
 .result-prag{text-align:right;white-space:nowrap}
 .result-prag-val{font-size:13px;font-weight:600;color:var(--txt)}
 .result-prag-lbl{font-size:10px;color:var(--muted)}
-.result-prag-2023{font-size:10px;color:var(--muted);margin-top:1px}
 .chance-badge{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
 .chance-badge.high{background:rgba(62,207,110,.15);color:var(--green)}
 .chance-badge.mid{background:rgba(233,180,70,.15);color:var(--gold)}
@@ -462,39 +418,8 @@ body{background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif;min-
 .paywall-login span{color:var(--blue);cursor:pointer;font-weight:600}
 .tab-lock-badge{font-size:10px;margin-left:4px;opacity:.7}
 
-/* ── PERCENTIL ── */
-.percentil-card{background:linear-gradient(135deg,rgba(75,123,255,.07),rgba(124,92,252,.05));border:1px solid rgba(75,123,255,.18);border-radius:14px;padding:18px 20px;margin-top:16px}
-.percentil-header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-.percentil-emoji{font-size:24px;line-height:1}
-.percentil-title{font-size:13px;font-weight:700;color:var(--txt)}
-.percentil-subtitle{font-size:11px;color:var(--muted);margin-top:1px}
-.percentil-value{font-family:'Fraunces',serif;font-size:38px;font-weight:700;line-height:1;margin-bottom:4px}
-.percentil-desc{font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.5}
-.percentil-bar-track{height:8px;background:var(--border);border-radius:4px;overflow:hidden}
-.percentil-bar-fill{height:100%;border-radius:4px;transition:width .8s cubic-bezier(.34,1.56,.64,1)}
-.percentil-bar-labels{display:flex;justify-content:space-between;margin-top:5px}
-.percentil-bar-label{font-size:10px;color:var(--muted)}
-.percentil-context{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.percentil-ctx-item{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--s2);border:1px solid var(--border);border-radius:8px;font-size:11px;color:var(--muted)}
-.percentil-ctx-item strong{color:var(--txt)}
-.percentil-disclaimer{font-size:10px;color:var(--muted);opacity:.7;margin-top:10px;line-height:1.4;font-style:italic}
 
 /* ══ NOTIFIKACIJE / EMAIL CAPTURE ════════════════════════════════════════ */
-.notif-card{background:linear-gradient(135deg,rgba(62,207,110,.07),rgba(45,207,190,.05));border:1px solid rgba(62,207,110,.2);border-radius:14px;padding:18px 20px;margin-top:16px}
-.notif-title{font-size:13px;font-weight:700;color:var(--txt);margin-bottom:4px;display:flex;align-items:center;gap:7px}
-.notif-sub{font-size:11px;color:var(--muted);margin-bottom:14px;line-height:1.5}
-.notif-input-row{display:flex;gap:8px}
-.notif-input{flex:1;padding:10px 12px;background:var(--s2);border:1px solid var(--border);border-radius:10px;color:var(--txt);font-size:16px;font-family:'DM Sans',sans-serif;min-width:0;transition:border-color .2s}
-.notif-input:focus{outline:none;border-color:var(--green)}
-.notif-input::placeholder{color:var(--muted)}
-.notif-btn{padding:10px 16px;border-radius:10px;background:linear-gradient(135deg,var(--green),var(--teal));border:none;color:#fff;font-size:13px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;transition:opacity .2s;flex-shrink:0}
-.notif-btn:hover{opacity:.88}
-.notif-btn:disabled{opacity:.5;cursor:not-allowed}
-.notif-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.notif-chip{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;border:1px solid var(--border);background:var(--s2);color:var(--muted);cursor:pointer;transition:all .15s;-webkit-tap-highlight-color:transparent}
-.notif-chip:hover{border-color:var(--green);color:var(--green)}
-.notif-chip.on{background:rgba(62,207,110,.12);border-color:rgba(62,207,110,.35);color:var(--green)}
-.notif-success{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;background:rgba(62,207,110,.1);border:1px solid rgba(62,207,110,.25);font-size:12px;color:var(--green);font-weight:600;margin-top:8px;animation:slideUp .25s ease}
 .notif-termine{margin-top:12px;padding:10px 12px;background:var(--s2);border:1px solid var(--border);border-radius:10px}
 .notif-termine-title{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
 .notif-termine-item{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px;color:var(--txt)}
@@ -512,14 +437,6 @@ body{background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif;min-
 .voice-bar-dot{width:7px;height:7px;border-radius:50%;background:var(--red);animation:voice-pulse 1s ease-in-out infinite}
 
 /* ══ RADAR CHART ══════════════════════════════════════════════════════════ */
-.radar-wrap{margin-bottom:28px}
-.radar-studij-select{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
-.radar-studij-btn{padding:5px 10px;border-radius:8px;border:1px solid var(--border);background:var(--s2);color:var(--muted);font-size:11px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s;white-space:nowrap}
-.radar-studij-btn:hover{border-color:var(--blue);color:var(--txt)}
-.radar-studij-btn.active{background:var(--s3);border-color:var(--blue);color:var(--txt)}
-.radar-legend{display:flex;gap:16px;justify-content:center;margin-top:10px;flex-wrap:wrap}
-.radar-legend-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
-.radar-legend-dot{width:10px;height:10px;border-radius:50%}
 
 
 /* ══ REFERRAL MODAL ══════════════════════════════════════════════════════ */
@@ -680,12 +597,6 @@ body{background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif;min-
 `;
 
 /* ─── Konstante ─────────────────────────────────────────────────────────── */
-const STUDIJI_S_PRIJEMNIM = new Set([
-  "Medicina_Zagreb","Arhitektura i urbanizam_Zagreb","Veterinarska medicina_Zagreb",
-  "Dizajn_Zagreb","Kineziologija (Izobrazba trenera)_Zagreb",
-  "Kineziologija (Kineziološka edukacija)_Zagreb",
-]);
-
 const SIM_FIELDS = [
   { key:"prosjek",  label:"Prosjek ocjena",   step:.1,  isFloat:true,  isPrijemni:false },
   { key:"hr",       label:"Hrvatski jezik",    step:1,   isFloat:false, isPrijemni:false },
@@ -693,135 +604,25 @@ const SIM_FIELDS = [
   { key:"strani",   label:"Strani jezik",       step:1,   isFloat:false, isPrijemni:false },
   { key:"izb1",     label:"Izborni predmet 1",  step:1,   isFloat:false, isPrijemni:false },
   { key:"izb2",     label:"Izborni predmet 2",  step:1,   isFloat:false, isPrijemni:false },
-  { key:"prijemni", label:"Prijemni ispit",     step:1,   isFloat:false, isPrijemni:true  },
+  { key:"izb3",     label:"Izborni predmet 3",  step:1,   isFloat:false, isPrijemni:false },
+  { key:"prijemni", label:"Dodatna provjera",   step:1,   isFloat:false, isPrijemni:true  },
 ];
 
 const LS_KEY    = "maturix_favoriti";
 const LS_PROFIL = "maturix_profil";
 const LS_SCORES = "maturix_scores";
+const LS_CILJ   = "maturix_cilj";
+const LS_BESPLATNI = "maturix_besplatni_studij";
 const MAX_CMP   = 3;
 
 /* ─── Helperi ───────────────────────────────────────────────────────────── */
-function getTrend(k, p25) {
-  const p23 = PRAG_2023[k];
-  if (!p23) return { tip:"new",  label:"Novo",                    diff:null };
-  const d = p25 - p23;
-  if (Math.abs(d) < 5) return { tip:"flat", label:"Stabilan",              diff:d };
-  if (d > 0)           return { tip:"up",   label:`↑ +${d.toFixed(1)}`,    diff:d };
-  return                      { tip:"down", label:`↓ ${d.toFixed(1)}`,     diff:d };
-}
-
-function buildShareUrl(fav, sc, profil) {
-  const p = new URLSearchParams();
-  if (fav.size>0) p.set("fav",[...fav].join(","));
-  p.set("p",sc.prosjek);p.set("hr",sc.hr);p.set("m",sc.mat);p.set("s",sc.strani);
-  p.set("i1",sc.izb1);p.set("i2",sc.izb2);p.set("n",sc.natjecanja);p.set("sp",sc.sport);p.set("pr",sc.prijemni);
-  if (profil?.ime) p.set("ime", profil.ime.slice(0, 20));
-  return `${window.location.origin}${window.location.pathname}?${p.toString()}`;
-}
-
-function parseShareUrl() {
-  if (typeof window==="undefined") return null;
-  const p = new URLSearchParams(window.location.search);
-  if (!p.has("p")) return null;
-  return {
-    scores:{prosjek:parseFloat(p.get("p")??"4.0"),hr:parseInt(p.get("hr")??"60"),mat:parseInt(p.get("m")??"50"),strani:parseInt(p.get("s")??"65"),izb1:parseInt(p.get("i1")??"0"),izb2:parseInt(p.get("i2")??"0"),natjecanja:parseInt(p.get("n")??"0"),sport:parseInt(p.get("sp")??"0"),prijemni:parseInt(p.get("pr")??"0")},
-    favoriti:p.has("fav")&&p.get("fav")!==""?new Set(p.get("fav").split(",")):null,
-  };
-}
-
-const DEFAULT_SCORES = {prosjek:4.0,hr:60,mat:50,strani:65,izb1:0,izb2:0,natjecanja:0,sport:0,prijemni:0};
+const NULTA_SIMULACIJA = {prosjek:0,hr:0,mat:0,strani:0,izb1:0,izb2:0,izb3:0,prijemni:0};
+const opisCilja = (s) => s ? `${s.studij} (${s.grad}): ${bod(s.mojiBodovi)} od ${s.izracun.najvise}, prag ${GODINA_PRAGA}. ${bod(s.prag)}. ${razlogBezSanse(s.izracun) ?? `Razlika ${razlika(s.diff)}.`}` : "nije odabran";
 const DEFAULT_PROFIL = {ime:"",razred:"4. razred"};
 
 function loadLS(k,fb){
   if(typeof window==="undefined")return fb;
   try{const v=localStorage.getItem(k);return v?JSON.parse(v):fb;}catch{return fb;}
-}
-
-/* ─── Recharts tooltip ──────────────────────────────────────────────────── */
-function CustomTooltip({ active, payload, label }) {
-  if (!active||!payload?.length) return null;
-  return (
-    <div style={{background:"#0e1220",border:"1px solid #1e2440",borderRadius:8,padding:"8px 12px"}}>
-      <div style={{fontSize:11,color:"#7b82a0",marginBottom:4}}>{label}. godina</div>
-      {payload.map((p,i)=>(
-        <div key={i} style={{fontSize:13,fontWeight:600,color:p.color}}>{p.name}: {p.value} bod</div>
-      ))}
-    </div>
-  );
-}
-
-/* ─── Studij modal ──────────────────────────────────────────────────────── */
-function StudijModal({ studij, totalBodova, onClose }) {
-  if (!studij) return null;
-  const k = studij.studijKey;
-  const povijest = POVIJEST[k];
-  const chartData = povijest ? YEARS.map(y=>({god:y,prag:povijest[y]??null,moji:totalBodova})) : null;
-  const pct = Math.min(100,Math.max(0,(totalBodova/studij.prag)*100));
-  const diff = totalBodova - studij.prag;
-  const bc = studij.chance==="high"?"var(--green)":studij.chance==="mid"?"var(--gold)":studij.chance==="low"?"var(--red)":"var(--muted)";
-
-  return (
-    <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
-      <div className="modal-box">
-        <div className="modal-header">
-          <div><div className="modal-title">{studij.studij}</div></div>
-          <button className="modal-close" onClick={onClose} aria-label="Zatvori">×</button>
-        </div>
-        <div className="modal-fak">{studij.fakultet} · {studij.grad}</div>
-
-        <div className="termometar-wrap">
-          <div className="termometar-title">Bodovni termometar</div>
-          <div className="termometar-bar">
-            <div className="termometar-fill" style={{width:`${pct}%`,background:`linear-gradient(90deg,${bc},${bc}88)`}}/>
-            <div className="termometar-marker" style={{left:`${pct}%`}}>
-              <div className="termometar-marker-line"/>
-              <div className="termometar-marker-label">{totalBodova}</div>
-            </div>
-          </div>
-          <div className="termometar-labels">
-            <span>0</span><span>Prag: {studij.prag}</span><span>1000</span>
-          </div>
-          <div className="termometar-stats">
-            <div className="termometar-stat">
-              <div className="termometar-stat-val" style={{color:"var(--blue)"}}>{totalBodova}</div>
-              <div className="termometar-stat-lbl">Moji bodovi</div>
-            </div>
-            <div className="termometar-stat">
-              <div className="termometar-stat-val" style={{color:"var(--muted)"}}>{studij.prag}</div>
-              <div className="termometar-stat-lbl">Prag 2025</div>
-            </div>
-            <div className="termometar-stat">
-              <div className="termometar-stat-val" style={{color:bc}}>{diff>0?`+${Math.round(diff)}`:Math.round(diff)}</div>
-              <div className="termometar-stat-lbl">Razlika</div>
-            </div>
-          </div>
-        </div>
-
-        <div className="grafikon-title">Trend bodovnog praga (2021–2025)</div>
-        {chartData ? (
-          <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={chartData} margin={{top:8,right:16,left:-10,bottom:0}}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e2440"/>
-              <XAxis dataKey="god" tick={{fill:"#7b82a0",fontSize:11}}/>
-              <YAxis tick={{fill:"#7b82a0",fontSize:11}} domain={["auto","auto"]}/>
-              <Tooltip content={<CustomTooltip/>}/>
-              <ReferenceLine y={totalBodova} stroke="#4b7bff" strokeDasharray="5 3" label={{value:"Moji bodovi",fill:"#4b7bff",fontSize:10,position:"right"}}/>
-              <Line type="monotone" dataKey="prag" name="Prag" stroke="#e9b446" strokeWidth={2.5} dot={{r:4,fill:"#e9b446"}} activeDot={{r:6}}/>
-            </LineChart>
-          </ResponsiveContainer>
-        ) : (
-          <div className="grafikon-no-data">📊 Nemamo dovoljno povijesnih podataka za ovaj studij.</div>
-        )}
-
-        <div style={{display:"flex",gap:10,marginTop:16,flexWrap:"wrap"}}>
-          <span className={`chance-badge ${studij.chance}`}>{chanceLabel(studij.chance)}</span>
-          <span className={`trend-badge ${studij.trend.tip}`}>{studij.trend.label}</span>
-          {PRAG_2023[k]&&<span style={{fontSize:12,color:"var(--muted)"}}>Prag 2023: {PRAG_2023[k]} bod</span>}
-        </div>
-      </div>
-    </div>
-  );
 }
 
 /* ─── Helper: čita SSE stream iz /api/ai i vraća puni tekst ─────────────── */
@@ -908,10 +709,10 @@ const CHAT_CHIPS = [
   "Koji su uvjeti za stipendiju?",
 ];
 
-function AIChatModal({ onClose, totalBodova, scores, allStudiji, favoriti }) {
+function AIChatModal({ onClose, cilj, scores, allStudiji, favoriti }) {
   const [msgs, setMsgs] = React.useState([{
     role: "ai",
-    text: `Bok! 👋 Ja sam AI upisnik — znam tvoje bodove (${totalBodova}/1000) i mogu odgovoriti na sve o upisu na fakultete u Hrvatskoj. Što te zanima?`,
+    text: `Bok! 👋 Ja sam AI upisnik — znam rezultate koje si unio/la i mogu odgovoriti na pitanja o upisu na fakultete u Hrvatskoj. Što te zanima?`,
   }]);
   const [input, setInput]     = React.useState("");
   const [loading, setLoading] = React.useState(false);
@@ -933,7 +734,7 @@ function AIChatModal({ onClose, totalBodova, scores, allStudiji, favoriti }) {
 
     // Kontekst korisnika
     const topStudiji = (allStudiji || [])
-      .filter(s => s.chance !== "none")
+      .filter(uDosegu)
       .sort((a,b) => b.diff - a.diff)
       .slice(0, 5)
       .map(s => `${s.studij} (${s.grad}): ${s.diff > 0 ? "+" : ""}${Math.round(s.diff)} bod`)
@@ -945,7 +746,7 @@ function AIChatModal({ onClose, totalBodova, scores, allStudiji, favoriti }) {
     }).join(", ");
 
     const systemPrompt = `Ti si AI savjetnik za upise na fakultete u Hrvatskoj. Korisnikov kontekst:
-- Ukupni bodovi: ${totalBodova}/1000
+- Ciljani studij: ${opisCilja(cilj)}
 - Prosjek: ${scores?.prosjek || 0}, HR: ${scores?.hr || 0}%, MAT: ${scores?.mat || 0}%, Strani: ${scores?.strani || 0}%
 - Top studiji: ${topStudiji || "nema podataka"}
 - Favoriti: ${favList || "nema"}
@@ -973,7 +774,7 @@ Odgovaraj kratko (2-4 rečenice), konkretno i na hrvatskom. Budi prijatan i moti
       setMsgs(m => [...m, { role: "ai", text: "Greška u spajanju. Provjeri internet i pokušaj opet." }]);
     }
     setLoading(false);
-  }, [input, loading, msgs, totalBodova, scores, allStudiji, favoriti]);
+  }, [input, loading, msgs, cilj, scores, allStudiji, favoriti]);
 
   const handleKey = (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
@@ -1056,18 +857,16 @@ Odgovaraj kratko (2-4 rečenice), konkretno i na hrvatskom. Budi prijatan i moti
    Gumb se pojavljuje u paywall CTA i u zaključanim tabovima
 ══════════════════════════════════════════════════════════════════════════ */
 const PLAN_FEATURES = [
-  { label:"Pregled svih 350+ studija",    free:false, pro:true  },
-  { label:"Bodovni termometar po studiju",free:false, pro:true  },
-  { label:"Trend grafikon 2021–2025",     free:false, pro:true  },
+  { label:`Pregled svih ${STUDIJI_2025.length} studija`, free:false, pro:true  },
+  { label:"Razlika do praga po studiju",  free:false, pro:true  },
   { label:"Usporedba do 3 studija",       free:false, pro:true  },
   { label:"AI plan poboljšanja",          free:false, pro:true  },
   { label:"Simulacija bodova",            free:false, pro:true  },
-  { label:"Radar chart snaga",            free:false, pro:true  },
+  { label:"Raspodjela bodova",            free:false, pro:true  },
   { label:"Karta Hrvatske",              free:false, pro:true  },
   { label:"Favoriti i dijeljenje",        free:false, pro:true  },
   { label:"Prijemni kalkulator",          free:false, pro:true  },
   { label:"Anketa interesa (AI)",         free:false, pro:true  },
-  { label:"Percentil rang",              free:false, pro:true  },
 ];
 
 function PlanUsporedbaModal({ onClose, onGoToPro }) {
@@ -1145,7 +944,7 @@ function getReferralData(profil) {
   } catch { return { code: "ref" + Math.random().toString(36).slice(2, 8), count: 0, isAmbassador: false }; }
 }
 
-function ReferralModal({ onClose, profil, totalBodova }) {
+function ReferralModal({ onClose, profil }) {
   const [refData]    = React.useState(() => getReferralData(profil));
   const [copied,     setCopied]    = React.useState(false);
 
@@ -1353,7 +1152,7 @@ const ANKETA_KORACI = [
   },
 ];
 
-function AnketaInteresa({ onClose, allStudiji, totalBodova }) {
+function AnketaInteresa({ onClose, allStudiji, cilj }) {
   const [korak, setKorak]     = React.useState(0);
   const [odabiri, setOdabiri] = React.useState({});
   const [faza, setFaza]       = React.useState("anketa"); // "anketa" | "loading" | "rezultati"
@@ -1398,7 +1197,7 @@ function AnketaInteresa({ onClose, allStudiji, totalBodova }) {
 
     // Top studiji korisnika (za kontekst)
     const topStudiji = (allStudiji || [])
-      .filter(s => s.chance !== "none")
+      .filter(uDosegu)
       .sort((a,b) => b.diff - a.diff)
       .slice(0, 10)
       .map(s => `${s.studij} (${s.grad}), šansa: ${s.chance}`)
@@ -1407,7 +1206,7 @@ function AnketaInteresa({ onClose, allStudiji, totalBodova }) {
     const prompt = `Maturant je odgovorio na anketu interesa:
 ${sazetak}
 
-Njihovi bodovi s mature: ${totalBodova}/1000
+Ciljani studij: ${opisCilja(cilj)}
 Studiji gdje imaju realnu šansu (top 10): ${topStudiji || "nisu uneseni"}
 
 Na temelju njihovih interesa, preporuči im 5 studija koji im NAJVIŠE odgovaraju.
@@ -1520,7 +1319,7 @@ Samo JSON, bez komentara.`;
               AI analizira tvoje interese
             </div>
             <div style={{fontSize:13,color:"var(--muted)",lineHeight:1.7,maxWidth:300}}>
-              Uspoređujem tvoje odgovore s <strong style={{color:"var(--txt)"}}>350+ studija</strong> i tvojim bodovima s mature...
+              Uspoređujem tvoje odgovore s <strong style={{color:"var(--txt)"}}>{STUDIJI_2025.length} studija</strong> i tvojim bodovima s mature...
             </div>
             <div style={{display:"flex",gap:8,marginTop:8}}>
               {[0,1,2].map(i=>(
@@ -1545,7 +1344,7 @@ Samo JSON, bez komentara.`;
               {rezultati && rezultati.length > 0 && (
                 <>
                   <div style={{fontSize:12,color:"var(--muted)",marginBottom:16,lineHeight:1.6,padding:"10px 12px",background:"rgba(75,123,255,.06)",border:"1px solid rgba(75,123,255,.15)",borderRadius:10}}>
-                    💡 Na temelju tvojih interesa i <strong style={{color:"var(--txt)"}}>{totalBodova} bodova</strong> — ovo su studiji koji ti najviše odgovaraju. Klikni za detalje.
+                    💡 Na temelju tvojih interesa i unesenih rezultata, ovo su studiji koji ti najviše odgovaraju. Klikni za detalje.
                   </div>
                   {rezultati.map((r, i) => (
                     <div key={i} className="anketa-rezultat-item">
@@ -1589,166 +1388,6 @@ Samo JSON, bez komentara.`;
 }
 
 
-/* ══ PRIJEMNI KALKULATOR DATA ════════════════════════════════════════════ */
-const PRIJEMNI_FAKULTETI = {
-  mef: {
-    naziv:"Medicina — MEF Zagreb", emoji:"🏥",
-    opis:"Prijemni nosi 600/1000 bodova — biologija, kemija, fizika. Prag 2025: 654 bod.",
-    boja:"#3ecf6e", prag:654, prag2024:654,
-    sekcije:[
-      { id:"matura", naslov:"Državna matura (max 400 bod)", ukupno:400, polja:[
-        {key:"mef_prosjek",label:"Opći uspjeh",hint:"(ocjena−1)×60 = max 240",min:2,max:5,step:.1,isFloat:true,faktor:(v)=>Math.round((v-1)*60)},
-        {key:"mef_hr",label:"Hrvatski jezik",hint:"% × 0.5 = max 50",min:0,max:100,step:1,faktor:(v)=>Math.round(v*.5)},
-        {key:"mef_mat",label:"Matematika A razina",hint:"% × 1.0 = max 100",min:0,max:100,step:1,faktor:(v)=>Math.round(v*1.0)},
-        {key:"mef_bio",label:"Biologija A razina",hint:"% × 1.2 = max 120",min:0,max:100,step:1,faktor:(v)=>Math.round(v*1.2)},
-        {key:"mef_kem",label:"Kemija A razina",hint:"% × 0.8 = max 80",min:0,max:100,step:1,faktor:(v)=>Math.round(v*.8)},
-        {key:"mef_str",label:"Strani jezik",hint:"% × 0.5 = max 50",min:0,max:100,step:1,faktor:(v)=>Math.round(v*.5)},
-      ]},
-      { id:"prijemni", naslov:"Prijemni ispit 4. srpnja (max 600 bod)", ukupno:600,
-        napomena:"Prag prolaznosti 2025: min 50.83% ukupno + min 40% iz svakog predmeta posebno.",
-        polja:[
-          {key:"mef_p_bio",label:"Biologija",hint:"% × 2.0 = max 200",min:0,max:100,step:1,faktor:(v)=>Math.round(v*2.0)},
-          {key:"mef_p_kem",label:"Kemija",hint:"% × 2.0 = max 200",min:0,max:100,step:1,faktor:(v)=>Math.round(v*2.0)},
-          {key:"mef_p_fiz",label:"Fizika",hint:"% × 2.0 = max 200",min:0,max:100,step:1,faktor:(v)=>Math.round(v*2.0)},
-        ]},
-    ],
-  },
-  af: {
-    naziv:"Arhitektura — AF Zagreb", emoji:"🏛️",
-    opis:"Prijemni nosi 600/1000 bodova — likovne sposobnosti, prostorna percepcija, opća kultura.",
-    boja:"#a78bfa", prag:643, prag2024:658,
-    sekcije:[
-      { id:"matura", naslov:"Državna matura (max 400 bod)", ukupno:400, polja:[
-        {key:"af_prosjek",label:"Opći uspjeh",hint:"(ocjena−1)×60 = max 240",min:2,max:5,step:.1,isFloat:true,faktor:(v)=>Math.round((v-1)*60)},
-        {key:"af_hr",label:"Hrvatski jezik",hint:"% × 0.5",min:0,max:100,step:1,faktor:(v)=>Math.round(v*.5)},
-        {key:"af_mat",label:"Matematika",hint:"% × 1.0",min:0,max:100,step:1,faktor:(v)=>Math.round(v*1.0)},
-        {key:"af_str",label:"Strani jezik",hint:"% × 0.5",min:0,max:100,step:1,faktor:(v)=>Math.round(v*.5)},
-        {key:"af_lk",label:"Likovna umjetnost (ako polažeš)",hint:"% × 1.0, nije obvezno",min:0,max:100,step:1,faktor:(v)=>Math.round(v*1.0)},
-      ]},
-      { id:"prijemni", naslov:"Prijemni ispit lipanj (max 600 bod)", ukupno:600,
-        napomena:"Prijave: 20. svibnja – 6. lipnja. Troškovi prijave plaćaju se posebno.",
-        polja:[
-          {key:"af_p_likov",label:"Likovne i grafičke sposobnosti",hint:"Crtanje, perspektiva — max 200",min:0,max:200,step:5,faktor:(v)=>v},
-          {key:"af_p_prostor",label:"Prostorna percepcija",hint:"Test prostornog razmišljanja — max 200",min:0,max:200,step:5,faktor:(v)=>v},
-          {key:"af_p_kultura",label:"Opća kultura (arhitektura/art)",hint:"Test iz likovne umjetnosti — max 200",min:0,max:200,step:5,faktor:(v)=>v},
-        ]},
-    ],
-  },
-  kif: {
-    naziv:"Kineziologija — KIF Zagreb", emoji:"🏃",
-    opis:"Prijemni (motorička znanja) nosi 450/900 bodova. Obvezna provjera plivanja.",
-    boja:"#2dcfbe", prag:905, prag2024:906,
-    sekcije:[
-      { id:"srednja", naslov:"Opći uspjeh srednja škola (max 200 bod)", ukupno:200, polja:[
-        {key:"kif_prosjek",label:"Prosjek sva 4 razreda",hint:"(ocjena−1)×50 = max 200",min:2,max:5,step:.1,isFloat:true,faktor:(v)=>Math.round((v-1)*50)},
-      ]},
-      { id:"matura", naslov:"Državna matura (max 250 bod)", ukupno:250, polja:[
-        {key:"kif_hr",label:"Hrvatski jezik A razina",hint:"% × 0.9 = max 90",min:0,max:100,step:1,faktor:(v)=>Math.round(v*.9)},
-        {key:"kif_mat",label:"Matematika B razina",hint:"% × 0.8 = max 80",min:0,max:100,step:1,faktor:(v)=>Math.round(v*.8)},
-        {key:"kif_str",label:"Strani jezik B razina",hint:"% × 0.8 = max 80",min:0,max:100,step:1,faktor:(v)=>Math.round(v*.8)},
-      ]},
-      { id:"prijemni", naslov:"Prijemni motorička znanja (max 450 bod)", ukupno:450,
-        napomena:"Obvezna provjera plivanja (eliminacijska). Prijemni košta 79€. Prijave: 2.–13. lipnja.",
-        polja:[
-          {key:"kif_p_sport",label:"9 sportskih disciplina",hint:"Atletika, košarka, odbojka, gimnastika... — ukupno bodovi",min:0,max:450,step:10,faktor:(v)=>v},
-        ]},
-    ],
-  },
-};
-
-function PrijemniKalkulator({ onClose, totalBodova:mainBodova }) {
-  const [aktivniFak, setAktivniFak] = React.useState("mef");
-  const [vrijednosti, setVrijednosti] = React.useState({});
-  const fak = PRIJEMNI_FAKULTETI[aktivniFak];
-  const setVal=(key,val)=>setVrijednosti(v=>({...v,[key]:val}));
-  const getVal=(key,def)=>vrijednosti[key]!==undefined?vrijednosti[key]:def;
-  const izracun = React.useMemo(()=>{
-    const sek={};let uk=0;
-    for(const s of fak.sekcije){
-      let b=0;
-      for(const p of s.polja){const v=getVal(p.key,p.isFloat?4.0:0);b+=p.faktor(parseFloat(v)||0);}
-      b=Math.min(s.ukupno,Math.max(0,b));sek[s.id]=b;uk+=b;
-    }
-    return{sek,uk:Math.round(uk)};
-  },[aktivniFak,vrijednosti,fak]);
-  const pct=Math.min(100,(izracun.uk/fak.prag)*100);
-  const diff=izracun.uk-fak.prag;
-  const chance=diff>=30?"high":diff>=-30?"mid":diff>=-80?"low":"none";
-  const cc=chance==="high"?"var(--green)":chance==="mid"?"var(--gold)":"var(--red)";
-  const ct=chance==="high"?"✓ Dobra šansa":chance==="mid"?"≈ Granično":"✗ Rizično";
-  return(
-    <div className="pr-modal-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
-      <div className="pr-modal">
-        <div style={{padding:"12px 0 0"}}><div className="pr-handle"/></div>
-        <div className="pr-header">
-          <div><div className="pr-title">🎓 Prijemni kalkulator</div><div className="pr-subtitle">Detaljni izračun za MEF, AF i KIF · AZVO 2025</div></div>
-          <button className="pr-close" onClick={onClose} aria-label="Zatvori">×</button>
-        </div>
-        <div className="pr-tabs">
-          {Object.entries(PRIJEMNI_FAKULTETI).map(([key,f])=>(
-            <button key={key} className={`pr-tab${aktivniFak===key?" active":""}`} onClick={()=>setAktivniFak(key)}>
-              {f.emoji} {f.naziv.split("—")[0].trim()}
-            </button>
-          ))}
-        </div>
-        <div className="pr-body">
-          <div style={{padding:"10px 12px",borderRadius:10,background:`${fak.boja}11`,border:`1px solid ${fak.boja}33`,fontSize:12,color:"var(--muted)",marginBottom:4,lineHeight:1.6}}>
-            <strong style={{color:fak.boja}}>{fak.emoji} {fak.naziv}</strong><br/>{fak.opis}
-          </div>
-          {fak.sekcije.map(sek=>(
-            <div key={sek.id}>
-              <div className="pr-section-title">
-                {sek.naslov}
-                <span style={{float:"right",color:"var(--txt)",fontWeight:700,letterSpacing:0,textTransform:"none",fontSize:12}}>{izracun.sek[sek.id]||0}/{sek.ukupno}</span>
-              </div>
-              {sek.polja.map(p=>{
-                const val=getVal(p.key,p.isFloat?4.0:0);
-                return(
-                  <div key={p.key} className="pr-row">
-                    <div className="pr-row-label">{p.label}<small>{p.hint}</small></div>
-                    <div style={{display:"flex",alignItems:"center",gap:6}}>
-                      <input type="range" min={p.min||0} max={p.max||100} step={p.step||1} value={val}
-                        style={{width:80,accentColor:fak.boja}}
-                        onChange={e=>setVal(p.key,p.isFloat?parseFloat(e.target.value):parseInt(e.target.value))}/>
-                      <input type="number" min={p.min||0} max={p.max||100} step={p.step||1} value={val}
-                        className="pr-input"
-                        onChange={e=>{const v=p.isFloat?parseFloat(e.target.value):parseInt(e.target.value);setVal(p.key,Math.min(p.max||100,Math.max(p.min||0,v||0)));}}/>
-                      <span className="pr-max">{p.isFloat?"/5":p.max>100?`/${p.max}`:"%"}</span>
-                    </div>
-                  </div>
-                );
-              })}
-              {sek.napomena&&<div style={{padding:"8px 10px",borderRadius:8,background:"rgba(233,180,70,.06)",border:"1px solid rgba(233,180,70,.15)",fontSize:11,color:"var(--muted)",marginTop:8,lineHeight:1.5}}>⚠️ {sek.napomena}</div>}
-            </div>
-          ))}
-          <div className="pr-result">
-            <div className="pr-total">{izracun.uk}</div>
-            <div className="pr-total-lbl">od {fak.sekcije.reduce((a,s)=>a+s.ukupno,0)} mogućih bodova</div>
-            <div className="pr-breakdown">
-              {fak.sekcije.map(s=>(
-                <div key={s.id} className="pr-bk-item">
-                  <div className="pr-bk-val" style={{color:fak.boja}}>{izracun.sek[s.id]||0}</div>
-                  <div className="pr-bk-lbl">{s.naslov.split("(")[0].trim()}</div>
-                </div>
-              ))}
-            </div>
-            <div className="pr-prag-box">
-              <strong>Prag 2025: {fak.prag} bod</strong> · Prag 2024: {fak.prag2024} bod<br/>
-              Tvoji bodovi: <strong style={{color:diff>=0?"var(--green)":"var(--red)"}}>{diff>=0?`+${diff}`:diff} bod od praga</strong>
-              <div className="pr-prag-bar"><div className="pr-prag-bar-fill" style={{width:`${pct}%`,background:`linear-gradient(90deg,${fak.boja}88,${fak.boja})`}}/></div>
-            </div>
-            <div className="pr-chance" style={{background:`${cc}18`,border:`1px solid ${cc}44`,color:cc}}>{ct}</div>
-            <div style={{marginTop:10,fontSize:11,color:"var(--muted)"}}>
-              Provjeri aktualne uvjete na{" "}
-              <a href="https://www.postani-student.hr" target="_blank" rel="noreferrer" style={{color:"var(--blue)",textDecoration:"none"}}>postani-student.hr →</a>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /* ══ ONBOARDING WIZARD ══════════════════════════════════════════════════════
    Prikazuje se samo na prvoj posjeti (kad "maturiraj_onboarded" nije u LS).
    Kratki 3-koračni uvod u kalkulator.
@@ -1766,13 +1405,13 @@ function OnboardingWizard({ onClose }) {
       emoji: "🎓",
       title: "Dobro došao/la u Maturix!",
       sub: "Kalkulator bodova za upis na fakultete u Hrvatskoj",
-      body: "Unesi svoje rezultate mature i odmah vidi na koje studije možeš računati — prema AZVO pravilima za 2025./2026.",
+      body: "Unesi svoje rezultate mature i odmah vidi na koje studije možeš računati — prema službenim natječajima fakulteta.",
     },
     {
       emoji: "📊",
       title: "Kako funkcionira?",
       sub: "Brzo i precizno",
-      body: "Unesi prosjek, postotke s ispita i izborne predmete. Izračunavamo bodove i pokazujemo šansu za svih 350+ studija.",
+      body: "Unesi prosjek, postotke s ispita i izborne predmete. Izračunavamo bodove i uspoređujemo ih s pragom iz 2025. Gdje formula nije potvrđena, šansu ne računamo.",
     },
     {
       emoji: "✨",
@@ -1828,9 +1467,11 @@ function KalkulatorInner() {
   // SSR-safe početne vrijednosti — sve što ovisi o pregledniku (URL, localStorage)
   // učitava se tek nakon montiranja, da prvi klijentski render bude identičan SSR-u.
   const [hydrated, setHydrated] = useState(false);
-  const [scores, setScores] = useState(DEFAULT_SCORES);
+  const [odabraniCilj, setOdabraniCilj] = useState(null);
+  const [besplatniStudij, setBesplatniStudij] = useState(null);
+  const [scores, setScores] = useState(PRAZNI_REZULTATI);
   const [profil, setProfil] = useState(DEFAULT_PROFIL);
-  const [simDelta,    setSimDelta]    = useState({prosjek:0,hr:0,mat:0,strani:0,izb1:0,izb2:0,prijemni:0});
+  const [simDelta,    setSimDelta]    = useState(NULTA_SIMULACIJA);
   const [rightTab,    setRightTab]    = useState("pregled");
   const [search,      setSearch]      = useState("");
   const [polje,       setPolje]       = useState("Sva polja");
@@ -1854,15 +1495,10 @@ function KalkulatorInner() {
   const [showChat,      setShowChat]      = useState(false);
   const [showKb,        setShowKb]        = useState(false);
   const [theme, setTheme] = useState("dark");
-  const [radarStudij,  setRadarStudij]  = useState(null);
-  const [notifEmail,   setNotifEmail]   = useState("");
   const [voiceActive,  setVoiceActive]  = useState(false);
   const [voiceField,   setVoiceField]   = useState(null);
   const [voiceText,    setVoiceText]    = useState("");
   const voiceRef = React.useRef(null);
-  const [notifChips,   setNotifChips]   = useState(new Set(["rangliste","rezultati"]));
-  const [notifSent,    setNotifSent]    = useState(false);
-  const [notifLoading, setNotifLoading] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [isAmbassador, setIsAmbassador] = useState(false);
 
@@ -1872,9 +1508,14 @@ function KalkulatorInner() {
   useEffect(() => {
     const urlData = parseShareUrl();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- podaci preglednika smiju se čitati tek nakon hidracije
-    setScores(urlData?.scores ?? loadLS(LS_SCORES, DEFAULT_SCORES));
+    setScores(urlData?.scores ?? normalizirajRezultate(loadLS(LS_SCORES, null)));
+    setOdabraniCilj(loadLS(LS_CILJ, null));
+    const besplatni = loadLS(LS_BESPLATNI, null);
+    if (Object.hasOwn(FORMULE, besplatni ?? "")) setBesplatniStudij(besplatni);
+    // Ukinuti obrazac za obavijesti spremao je e-mail samo ovdje i nikad ga nije slao.
+    try { localStorage.removeItem("maturiraj_notif"); } catch {}
     setProfil(loadLS(LS_PROFIL, DEFAULT_PROFIL));
-    setFavoriti(urlData?.favoriti ?? new Set(loadLS(LS_KEY, [])));
+    setFavoriti(urlData?.favoriti ?? new Set(loadLS(LS_KEY, []).map(trenutniKljuc)));
     try { setTheme(localStorage.getItem("maturiraj_theme") || "dark"); } catch {}
     try { setShowOnboarding(!localStorage.getItem("maturiraj_onboarded")); } catch {}
     try { setIsAmbassador(!!JSON.parse(localStorage.getItem(LS_REFERRAL) || "{}").isAmbassador); } catch {}
@@ -1902,20 +1543,22 @@ function KalkulatorInner() {
   }, [isPro, theme]);
 
     useEffect(()=>{if(!hydrated)return;try{localStorage.setItem(LS_KEY,JSON.stringify([...favoriti]))}catch{}},[favoriti,hydrated]);
+  useEffect(()=>{if(!hydrated)return;try{localStorage.setItem(LS_CILJ,JSON.stringify(odabraniCilj))}catch{}},[odabraniCilj,hydrated]);
   useEffect(()=>{if(!hydrated)return;try{localStorage.setItem(LS_SCORES,JSON.stringify(scores))}catch{}},[scores,hydrated]);
   useEffect(()=>{if(!hydrated)return;try{localStorage.setItem(LS_PROFIL,JSON.stringify(profil))}catch{}},[profil,hydrated]);
 
   const setScore   = useCallback((k,v)=>setScores(s=>({...s,[k]:v})),[]);
   const toggleFav  = useCallback((k)=>setFavoriti(p=>{const n=new Set(p);n.has(k)?n.delete(k):n.add(k);return n;}),[]);
-  const resetSim   = useCallback(()=>setSimDelta({prosjek:0,hr:0,mat:0,strani:0,izb1:0,izb2:0,prijemni:0}),[]);
+  const resetSim   = useCallback(()=>setSimDelta(NULTA_SIMULACIJA),[]);
   const toggleCmp  = useCallback((s)=>setCompareList(p=>{if(p.find(x=>x.studijKey===s.studijKey))return p.filter(x=>x.studijKey!==s.studijKey);if(p.length>=MAX_CMP)return p;return[...p,s];}),[]);
   const handleCopy = useCallback(()=>{navigator.clipboard.writeText(buildShareUrl(favoriti,scores,profil)).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2500);});},[favoriti,scores,profil]);
 
   const handleAiPlan = useCallback(async()=>{
     if(!isPro){ setShowPlanModal(true); return; }
     setAiLoading(true);setAiPlan("");
-    const top5=STUDIJI_2025.map(s=>{const k=`${s.studij}_${s.grad}`;const b=calcTotal(scores,k);return{...s,bodovi:b,diff:b-s.prag,chance:getChance(b,s.prag)};}).filter(s=>s.chance!=="none").sort((a,b)=>b.diff-a.diff).slice(0,5);
-    const prompt=`Ti si savjetnik za upis na fakultet u Hrvatskoj. Maturant ima:\nProsjek: ${scores.prosjek}/5.0\nHrvatski: ${scores.hr}%\nMatematika: ${scores.mat}%\nStrani: ${scores.strani}%\nIzb1: ${scores.izb1}%\nIzb2: ${scores.izb2}%\nUkupno: ${calcTotal(scores)} bodova\n\nTop 5 studija:\n${top5.map((s,i)=>`${i+1}. ${s.studij} (${s.grad}) — prag:${s.prag}, moji:${s.bodovi}, razlika:${s.diff>0?"+":""}${Math.round(s.diff)}`).join("\n")}\n\nNapiši konkretan plan poboljšanja u 3-4 paragrafa na hrvatskom. Budi specifičan o predmetima i bodovima. Završi ohrabrujuće.`;
+    const top5=STUDIJI_2025.map(s=>ocijeniStudij(s,scores)).filter(uDosegu).sort((a,b)=>b.diff-a.diff).slice(0,5);
+    const izborni=[1,2,3].filter(n=>scores[`izb${n}Predmet`]).map(n=>`${scores[`izb${n}Predmet`]} ${scores[`izb${n}`]}%`).join(", ")||"nema";
+    const prompt=`Ti si savjetnik za upis na fakultet u Hrvatskoj. Maturant ima:\nProsjek: ${scores.prosjek}/5.0\nHrvatski: ${scores.hr}%\nMatematika: ${scores.mat}% (${scores.matRazina||"razina nije unesena"})\nStrani: ${scores.strani}% (${scores.straniRazina||"razina nije unesena"})\nIzborni: ${izborni}\n\nStudiji s potvrđenom formulom:\n${top5.map((s,i)=>`${i+1}. ${s.studij} (${s.grad}): prag ${s.prag}, bodovi ${s.mojiBodovi}, razlika ${razlika(s.diff)}`).join("\n")||"nema"}\n\nNapiši konkretan plan poboljšanja u 3-4 odlomka na hrvatskom. Koristi samo navedene brojke.`;
     try{
       const r=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({system:null,messages:[{role:"user",content:prompt}]})});
       if(!r.ok)throw new Error("API error");
@@ -1958,9 +1601,9 @@ function KalkulatorInner() {
       const s = sessionStorage.getItem("maturiraj_presave_scores");
       const pr = sessionStorage.getItem("maturiraj_presave_profil");
       const fav = sessionStorage.getItem("maturiraj_presave_favoriti");
-      if(s) snapshot.scores=JSON.parse(s);
+      if(s) snapshot.scores=normalizirajRezultate(JSON.parse(s));
       if(pr) snapshot.profil=JSON.parse(pr);
-      if(fav) snapshot.favoriti=new Set(JSON.parse(fav));
+      if(fav) snapshot.favoriti=new Set(JSON.parse(fav).map(trenutniKljuc));
       snapshot.complete=true;
     }catch{}
     return snapshot;
@@ -1984,25 +1627,32 @@ function KalkulatorInner() {
     window.history.replaceState({}, "", "/kalkulator");
   },[restoreSnapshot]);
 
-  const {prosjek,hr,mat,strani,izb1,izb2,natjecanja,sport,prijemni}=scores;
-  const {prosjek:dp,hr:dhr,mat:dmat,strani:dstr,izb1:di1,izb2:di2,prijemni:dpr}=simDelta;
+  const { prosjek } = scores;
+  const allStudiji = useMemo(()=>STUDIJI_2025.map(s=>({...ocijeniStudij(s,scores),isFav:favoriti.has(studijKey(s))})),[scores,favoriti]);
 
-  const totalBodova = useMemo(()=>calcTotal(scores),[prosjek,hr,mat,strani,izb1,izb2,natjecanja,sport,prijemni]); // eslint-disable-line
-  const simScores   = useMemo(()=>({...scores,prosjek:Math.min(5,prosjek+dp),hr:Math.min(100,hr+dhr),mat:Math.min(100,mat+dmat),strani:Math.min(100,strani+dstr),izb1:Math.min(100,izb1+di1),izb2:Math.min(100,izb2+di2),prijemni:Math.min(100,prijemni+dpr)}),[prosjek,hr,mat,strani,izb1,izb2,natjecanja,sport,prijemni,dp,dhr,dmat,dstr,di1,di2,dpr]); // eslint-disable-line
-  const simTotal    = useMemo(()=>calcTotal(simScores),[simScores.prosjek,simScores.hr,simScores.mat,simScores.strani,simScores.izb1,simScores.izb2,simScores.natjecanja,simScores.sport,simScores.prijemni]); // eslint-disable-line
-  const simGain     = simTotal-totalBodova;
+  // Ciljani studij: izričit odabir, inače prvi favorit s potvrđenom formulom.
+  const ciljKey = Object.hasOwn(FORMULE,odabraniCilj??"") ? odabraniCilj : [...favoriti].find(k=>Object.hasOwn(FORMULE,k)) ?? null;
+  const cilj = allStudiji.find(s=>s.studijKey===ciljKey) ?? null;
+  const ciljProvjera = cilj ? FORMULE[ciljKey].provjera : undefined;
 
-  const simUnlocked = useMemo(()=>STUDIJI_2025.filter(s=>{
-    const k=`${s.studij}_${s.grad}`;
-    const pr=getChance(calcTotal(scores,k),s.prag);
-    const po=getChance(calcTotal(simScores,k),s.prag);
-    return(pr==="none"||pr==="low")&&(po==="high"||po==="mid");
-  }),[simScores.prosjek,simScores.hr,simScores.mat,simScores.strani,simScores.izb1,simScores.izb2,simScores.natjecanja,simScores.sport,simScores.prijemni,prosjek,hr,mat,strani,izb1,izb2,natjecanja,sport,prijemni]); // eslint-disable-line
+  const simScores = useMemo(()=>{
+    const r={...scores,provjere:{...scores.provjere}};
+    for(const k of ["hr","mat","strani","izb1","izb2","izb3"]) r[k]=Math.min(100,scores[k]+simDelta[k]);
+    r.prosjek=Math.min(5,scores.prosjek+simDelta.prosjek);
+    if(ciljProvjera&&simDelta.prijemni>0) r.provjere[ciljProvjera]=Math.min(100,(scores.provjere[ciljProvjera]??0)+simDelta.prijemni);
+    return r;
+  },[scores,simDelta,ciljProvjera]);
+  const simCilj = cilj ? ocijeniStudij(cilj,simScores) : null;
+  const simPromjena = Object.values(simDelta).some(v=>v>0);
+  const simGain = cilj ? zaokruzi(simCilj.mojiBodovi-cilj.mojiBodovi) : 0;
+  const simUnlocked = useMemo(()=>allStudiji.filter(s=>s.chance==="none"||s.chance==="low").map(s=>ocijeniStudij(s,simScores)).filter(s=>s.chance==="high"||s.chance==="mid"),[allStudiji,simScores]);
 
-  const allStudiji = useMemo(()=>STUDIJI_2025.map(s=>{
-    const k=`${s.studij}_${s.grad}`;const b=calcTotal(scores,k);
-    return{...s,studijKey:k,mojiBodovi:b,chance:getChance(b,s.prag),diff:b-s.prag,imaFormulu:STUDIJI_S_PRIJEMNIM.has(k),isFav:favoriti.has(k),trend:getTrend(k,s.prag)};
-  }),[prosjek,hr,mat,strani,izb1,izb2,natjecanja,sport,prijemni,favoriti]); // eslint-disable-line
+  // Bez plana prag i razlika vide se za jedan studij, po izričitom odabiru.
+  const otkljucajBesplatno = () => {
+    if (besplatniStudij || !ciljKey) return;
+    setBesplatniStudij(ciljKey);
+    try { localStorage.setItem(LS_BESPLATNI, JSON.stringify(ciljKey)); } catch {}
+  };
 
   // Glasovni unos — Web Speech API
   const startVoice = useCallback((fieldKey) => {
@@ -2043,35 +1693,6 @@ function KalkulatorInner() {
     rec.start();
   }, [voiceActive]);
 
-  const toggleNotifChip = useCallback((chip) => {
-    setNotifChips(p => {
-      const n = new Set(p);
-      n.has(chip) ? n.delete(chip) : n.add(chip);
-      return n;
-    });
-  }, []);
-
-  const handleNotifSubmit = useCallback(async () => {
-    if (!notifEmail || !notifEmail.includes("@")) return;
-    setNotifLoading(true);
-    // Spremi u localStorage (bez backenda)
-    try {
-      const existing = JSON.parse(localStorage.getItem("maturiraj_notif") || "[]");
-      const entry = {
-        email: notifEmail,
-        bodovi: totalBodova,
-        favoriti: [...favoriti].slice(0, 5),
-        chips: [...notifChips],
-        datum: new Date().toISOString(),
-      };
-      localStorage.setItem("maturiraj_notif", JSON.stringify([...existing, entry]));
-    } catch {}
-    // Simuliraj slanje (u produkciji bi ovo išlo na API endpoint)
-    await new Promise(r => setTimeout(r, 800));
-    setNotifSent(true);
-    setNotifLoading(false);
-  }, [notifEmail, notifChips, totalBodova, favoriti]);
-
   const goToPro = useCallback(() => {
     try {
       sessionStorage.setItem("maturiraj_presave_scores",  JSON.stringify(scores));
@@ -2085,16 +1706,16 @@ function KalkulatorInner() {
   const handleShareLink = useCallback(() => {
     navigator.clipboard.writeText(shareUrl()).then(() => { setShareCopied(true); setTimeout(()=>setShareCopied(false),2500); });
   }, [shareUrl]);
-  const handleShareWhatsApp = useCallback(() => {
+  const handleShareWhatsApp = () => {
     const nl='\n';
-    const top3=allStudiji.filter(s=>s.chance!=="none").sort((a,b)=>{const o={high:0,mid:1,low:2};return o[a.chance]-o[b.chance]||b.diff-a.diff;}).slice(0,3);
-    const text=['🎓 maturiraj.hr kalkulator','Moji bodovi: *'+totalBodova+'/1000*',top3.length>0?(nl+'Top šanse:'+nl+top3.map(s=>'✅ '+s.studij+' ('+s.grad+')').join(nl)):'',nl+'🔗 '+shareUrl()].filter(Boolean).join(nl);
+    const top3=allStudiji.filter(uDosegu).sort((a,b)=>{const o={high:0,mid:1,low:2};return o[a.chance]-o[b.chance]||b.diff-a.diff;}).slice(0,3);
+    const text=['🎓 maturiraj.hr kalkulator',cilj?`${cilj.studij} (${cilj.grad}): *${bod(cilj.mojiBodovi)} bodova*`:'',top3.length>0?(nl+'Top šanse:'+nl+top3.map(s=>'✅ '+s.studij+' ('+s.grad+')').join(nl)):'',nl+'🔗 '+shareUrl()].filter(Boolean).join(nl);
     window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
-  }, [allStudiji, totalBodova, shareUrl]);
-  const handleNativeShare = useCallback(async () => {
-    const shareData={title:'maturiraj.hr — Moji bodovi',text:'Imam '+totalBodova+'/1000 bodova!',url:shareUrl()};
+  };
+  const handleNativeShare = async () => {
+    const shareData={title:'maturiraj.hr — Moji bodovi',text:cilj?`${cilj.studij}: ${bod(cilj.mojiBodovi)} bodova`:'Moji rezultati mature',url:shareUrl()};
     if(navigator.share&&navigator.canShare?.(shareData)){try{await navigator.share(shareData);}catch{}}else{handleShareLink();}
-  }, [totalBodova, shareUrl, handleShareLink]);
+  };
   const handleShareInstagram = useCallback(() => {
     navigator.clipboard.writeText(shareUrl());
     window.open('https://www.instagram.com/','_blank');
@@ -2111,8 +1732,8 @@ function KalkulatorInner() {
     if(grad!=="Svi gradovi")list=list.filter(s=>s.grad===grad);
     list.sort((a,b)=>{
       if(a.isFav&&!b.isFav)return -1;if(!a.isFav&&b.isFav)return 1;
-      if(sort==="prag")return b.prag-a.prag;if(sort==="naziv")return a.studij.localeCompare(b.studij);if(sort==="trend")return(b.trend.diff??0)-(a.trend.diff??0);
-      const o={high:0,mid:1,low:2,none:3};return o[a.chance]-o[b.chance]||b.diff-a.diff;
+      if(sort==="prag")return b.prag-a.prag;if(sort==="naziv")return a.studij.localeCompare(b.studij);
+      const o={high:0,mid:1,low:2,none:3};const red=s=>s.izracun.status==="nepotvrdeno"?5:o[s.chance]??4;return red(a)-red(b)||(b.diff??-1000)-(a.diff??-1000)||b.prag-a.prag;
     });
     return list;
   },[allStudiji,search,polje,grad,sort,showOnly,onlyFavs]);
@@ -2120,28 +1741,30 @@ function KalkulatorInner() {
   const vizStudiji = useMemo(()=>{
     let list=[...allStudiji];
     if(selectedGrad)list=list.filter(s=>s.grad===selectedGrad);
-    return list.filter(s=>s.chance!=="none").sort((a,b)=>b.diff-a.diff).slice(0,20);
+    return list.filter(uDosegu).sort((a,b)=>b.diff-a.diff).slice(0,20);
   },[allStudiji,selectedGrad]);
 
-  const preporuke = useMemo(()=>allStudiji.filter(s=>s.chance!=="none").sort((a,b)=>{const o={high:0,mid:1,low:2};return o[a.chance]-o[b.chance]||b.diff-a.diff;}).slice(0,8),[allStudiji]);
+  const preporuke = useMemo(()=>allStudiji.filter(uDosegu).sort((a,b)=>{const o={high:0,mid:1,low:2};return o[a.chance]-o[b.chance]||b.diff-a.diff;}).slice(0,8),[allStudiji]);
 
   const counts = useMemo(()=>({
     high:allStudiji.filter(s=>s.chance==="high").length,
     mid: allStudiji.filter(s=>s.chance==="mid").length,
     low: allStudiji.filter(s=>s.chance==="low").length,
+    unknown:allStudiji.filter(s=>s.chance==="unknown").length,
     fav: favoriti.size,
   }),[allStudiji,favoriti]);
 
-  const maxGain=(k)=>k==="prosjek"?parseFloat((5-prosjek).toFixed(1)):100-scores[k];
-  const barPct=Math.min(100,(totalBodova/1000)*100);
-  const simBarPct=Math.min(100,(simTotal/1000)*100);
+  const trenutno=(k)=>k==="prijemni"?(scores.provjere[ciljProvjera]??0):scores[k];
+  const maxGain=(k)=>k==="prosjek"?parseFloat((5-prosjek).toFixed(1)):100-trenutno(k);
+  const barPct=cilj?Math.min(100,cilj.mojiBodovi/10):0;
+  const simBarPct=simCilj?Math.min(100,simCilj.mojiBodovi/10):0;
   const activeFilters=[polje!=="Sva polja"&&{key:"polje",label:polje,clear:()=>setPolje("Sva polja")},grad!=="Svi gradovi"&&{key:"grad",label:grad,clear:()=>setGrad("Svi gradovi")}].filter(Boolean);
 
   return(
     <>
-      <style>{CSS}</style>
+      <style>{CSS+IZRACUN_CSS}</style>
 
-      {studijModal&&<StudijModal studij={studijModal} totalBodova={totalBodova} onClose={()=>setStudijModal(null)}/>}
+      {studijModal&&<StudijModal studij={studijModal} onClose={()=>setStudijModal(null)}/>}
 
       {showCompare&&compareList.length>0&&(
         <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setShowCompare(false)}>
@@ -2151,20 +1774,20 @@ function KalkulatorInner() {
               <button className="modal-close" onClick={()=>setShowCompare(false)} aria-label="Zatvori">×</button>
             </div>
             <div className={`compare-grid cols-${compareList.length}`} style={{marginTop:16}}>
-              {compareList.map((s,ci)=>{
-                const diffovi=compareList.map(x=>x.diff);
-                const winner=diffovi[ci]===Math.max(...diffovi);
+              {compareList.map((odabrani)=>{
+                const s=allStudiji.find(x=>x.studijKey===odabrani.studijKey)??odabrani;
+                const diffovi=compareList.map(x=>allStudiji.find(y=>y.studijKey===x.studijKey)?.diff).filter(Number.isFinite);
+                const winner=diffovi.length>1&&s.diff===Math.max(...diffovi);
                 return(
                   <div key={s.studijKey} className={`compare-col ${winner?"compare-winner":""}`}>
                     <button className="compare-remove" onClick={()=>toggleCmp(s)} aria-label="Ukloni iz usporedbe">×</button>
                     <div className="compare-col-title">{s.studij}</div>
                     <div className="compare-col-fak">{s.fakultet}·{s.grad}</div>
                     {[
-                      {label:"Moji bodovi",val:s.mojiBodovi,best:s.mojiBodovi===Math.max(...compareList.map(x=>x.mojiBodovi))},
-                      {label:"Prag 2025",val:s.prag,best:s.prag===Math.min(...compareList.map(x=>x.prag))},
-                      {label:"Razlika",val:`${s.diff>0?"+":""}${Math.round(s.diff)}`,best:winner},
-                      {label:"Trend",val:s.trend.label,best:false},
-                      {label:"Šansa",val:chanceLabel(s.chance),best:s.chance==="high"},
+                      {label:"Moji bodovi",val:bod(s.mojiBodovi),best:false},
+                      {label:`Prag ${GODINA_PRAGA}.`,val:bod(s.prag),best:false},
+                      {label:"Razlika",val:razlika(s.diff),best:winner},
+                      {label:"Šansa",val:chanceLabel(s.chance,s.izracun.status),best:s.chance==="high"},
                     ].map(({label,val,best})=>(
                       <div key={label} className="compare-row">
                         <span className="compare-row-label">{label}</span>
@@ -2182,7 +1805,7 @@ function KalkulatorInner() {
       <div className="kalk-wrap">
         <div className="print-header" style={{marginBottom:24}}>
           <div style={{fontSize:22,fontWeight:700,marginBottom:4}}>Maturix — Kalkulator</div>
-          <div style={{fontSize:13,color:"#555"}}>{profil.ime&&`${profil.ime} · `}Ukupno: {totalBodova}/1000</div>
+          <div style={{fontSize:13,color:"#555"}}>{profil.ime&&`${profil.ime} · `}{cilj&&`${cilj.studij} (${cilj.grad}): ${bod(cilj.mojiBodovi)} bodova`}</div>
           <hr style={{margin:"12px 0",borderColor:"#ddd"}}/>
         </div>
 
@@ -2206,7 +1829,7 @@ function KalkulatorInner() {
                   onChange={e=>setProfil(p=>({...p,ime:e.target.value}))} maxLength={40}/>
               </div>
               <div className="profil-meta">
-                <span className="profil-badge">📊 {totalBodova} bod</span>
+                {cilj&&<span className="profil-badge">📊 {cilj.studij}: {bod(cilj.mojiBodovi)}</span>}
                 <span className="profil-badge">♥ {counts.fav} favorita</span>
                 {counts.high>0&&<span className="profil-badge" style={{background:"rgba(62,207,110,.12)",color:"var(--green)",borderColor:"rgba(62,207,110,.2)"}}>✓ {counts.high} dobra šansa</span>}
                 {isAmbassador&&<span className="profil-badge" style={{background:"rgba(124,92,252,.12)",color:"var(--violet)",borderColor:"rgba(124,92,252,.2)"}}>🏅 Ambassador</span>}
@@ -2228,51 +1851,13 @@ function KalkulatorInner() {
                 </div>
               </div>
 
-              <div className="score-section">
-                <div className="score-section-label">Državna matura — % riješenosti</div>
-                {[{key:"hr",label:"Hrvatski jezik",hint:"Obvezni ispit"},{key:"mat",label:"Matematika",hint:"Obvezni ispit"},{key:"strani",label:"Strani jezik",hint:"Engleski / Njemački..."},{key:"izb1",label:"Izborni predmet 1",hint:"0 = ne polažem"},{key:"izb2",label:"Izborni predmet 2",hint:"0 = ne polažem"}].map(({key,label,hint})=>(
-                  <div key={key} className="score-row">
-                    <div className="score-label">{label}<small>{hint}</small></div>
-                    <div className="score-input-wrap">
-                      <input type="range" min="0" max="100" step="1" className="score-slider" value={scores[key]} onChange={e=>setScore(key,parseInt(e.target.value,10))}/>
-                      <input type="number" min="0" max="100" className="score-input" value={scores[key]} onChange={e=>setScore(key,Math.min(100,Math.max(0,parseInt(e.target.value,10)||0)))}/>
-                      <span className="score-max">%</span>
-                      <button className={`voice-btn${voiceField===key?" listening":""}`} onClick={()=>startVoice(key)} title="Glasovni unos">🎤</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="score-section">
-                <div className="score-section-label">Dodatni bodovi</div>
-                {[{key:"natjecanja",label:"Natjecanja / olimpijade",hint:"Državno ~20–50 bod",max:100},{key:"sport",label:"Kategorizirani sportaš",hint:"A/B/C kategorija",max:60}].map(({key,label,hint,max})=>(
-                  <div key={key} className="score-row">
-                    <div className="score-label">{label}<small>{hint}</small></div>
-                    <div className="score-input-wrap">
-                      <input type="range" min="0" max={max} step="5" className="score-slider" value={scores[key]} onChange={e=>setScore(key,parseInt(e.target.value,10))}/>
-                      <input type="number" min="0" max={max} className="score-input" value={scores[key]} onChange={e=>setScore(key,Math.min(max,Math.max(0,parseInt(e.target.value,10)||0)))}/>
-                      <span className="score-max">bod</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="score-section">
-                <div className="score-section-label">Prijemni ispit</div>
-                <div className="score-row">
-                  <div className="score-label">Bodovi s prijemnog<small>Medicina, Arhitektura, KIF...</small></div>
-                  <div className="score-input-wrap">
-                    <input type="range" min="0" max="100" step="1" className="score-slider" value={prijemni} onChange={e=>setScore("prijemni",parseInt(e.target.value,10))}/>
-                    <input type="number" min="0" max="100" className="score-input" value={prijemni} onChange={e=>setScore("prijemni",Math.min(100,Math.max(0,parseInt(e.target.value,10)||0)))}/>
-                    <span className="score-max">%</span>
-                  </div>
-                </div>
-                <div className="prijemni-notice"><strong>Napomena:</strong> Utječe samo na studije koji ga zahtijevaju.</div>
-              <button className="pr-open-btn" onClick={()=>{ if(!isPro){ setShowPlanModal(true); return; } setShowPrijemni(true); }} style={{marginTop:10}}>
-                🎓 Otvori detaljni kalkulator prijemnog ispita
+              <UnosMature scores={scores} setScore={setScore} glasovniGumb={k=>(
+                <button className={`voice-btn${voiceField===k?" listening":""}`} onClick={()=>startVoice(k)} title="Glasovni unos">🎤</button>
+              )}/>
+              <button className="pr-open-btn" onClick={()=>{ if(!isPro){ setShowPlanModal(true); return; } setShowPrijemni(true); }}>
+                🎓 Upiši prijemni po dijelovima
                 <span style={{marginLeft:"auto",fontSize:10,opacity:.7}}>{isPro ? "MEF · AF · KIF →" : "🔒 Pro"}</span>
               </button>
-              </div>
 
               {voiceText&&(
                 <div className="voice-bar">
@@ -2280,116 +1865,25 @@ function KalkulatorInner() {
                   <span>{voiceText}</span>
                 </div>
               )}
-              <div className="total-box">
-                <div className="total-label">Procijenjeni ukupni bodovi</div>
-                <div className="total-value">{totalBodova}</div>
-                <div className="total-max">od 1000 mogućih bodova</div>
-              </div>
-
-              {/* ── PERCENTIL ── */}
-              {isPro&&(()=>{
-                const pct = getPercentil(totalBodova);
-                const lbl = percentilLabel(pct);
-                return (
-                  <div className="percentil-card">
-                    <div className="percentil-header">
-                      <div className="percentil-emoji">{lbl.emoji}</div>
-                      <div>
-                        <div className="percentil-title">Tvoj percentil</div>
-                        <div className="percentil-subtitle">Usporedba s ostalim maturantima</div>
-                      </div>
-                      <div style={{marginLeft:"auto",textAlign:"right"}}>
-                        <div className="percentil-value" style={{color:lbl.color}}>{pct}%</div>
-                      </div>
-                    </div>
-                    <div className="percentil-desc">{lbl.txt}</div>
-                    <div className="percentil-bar-track">
-                      <div className="percentil-bar-fill" style={{width:`${pct}%`,background:`linear-gradient(90deg,var(--blue),${lbl.color})`}}/>
-                    </div>
-                    <div className="percentil-bar-labels">
-                      <span className="percentil-bar-label">0%</span>
-                      <span className="percentil-bar-label">Prosjek</span>
-                      <span className="percentil-bar-label">Top 1%</span>
-                    </div>
-                    <div className="percentil-disclaimer">Procjena na temelju distribucije za 2025./2026.</div>
-                  </div>
-                );
-              })()}
+              <CiljaniStudij cilj={ciljKey} setCilj={setOdabraniCilj} studij={cilj} isPaid={isPaid} besplatniStudij={besplatniStudij} onBesplatno={otkljucajBesplatno} onPlan={()=>setShowPlanModal(true)}/>
             </div>
 
-            {/* ── NOTIFIKACIJE ── */}
-            <div className="notif-card">
-              <div className="notif-title">🔔 Javi mi kad izlaze rang-liste</div>
-              <div className="notif-sub">Upiši email i dobij obavijest za termine koji su važni za tebe.</div>
-
-              {/* Termine chips */}
-              <div className="notif-termine">
-                <div className="notif-termine-title">📅 Ključni datumi 2025./2026.</div>
+            {/* ── KLJUČNI DATUMI ── */}
+            <div className="notif-termine">
+                <div className="notif-termine-title">📅 Ključni datumi 2027.</div>
                 {[
-                  {datum:"1. velj. 2026",  label:"Prijave studija otvorene"},
-                  {datum:"28. apr. 2026",  label:"Prve orijentacijske rang-liste"},
-                  {datum:"9. srp. 2026",   label:"Privremene rang-liste"},
-                  {datum:"16. srp. 2026",  label:"Konačne rang-liste — ljetni rok"},
-                  {datum:"17. ruj. 2026",  label:"Konačne rang-liste — jesenski rok"},
+                  {datum:"26. 4. 2027.", label:"Orijentacijske rang-liste"},
+                  {datum:"7. 7. 2027.",  label:"Privremene rang-liste"},
+                  {datum:"16. 7. 2027.", label:"Kraj prijava i konačne rang-liste, ljetni rok"},
+                  {datum:"15. 9. 2027.", label:"Kraj prijava i konačne rang-liste, jesenski rok"},
                 ].map(t=>(
                   <div key={t.datum} className="notif-termine-item">
                     <span className="notif-termine-datum">{t.datum}</span>
                     <span>{t.label}</span>
                   </div>
                 ))}
+                <a href="https://www.studij.hr/kalendar" target="_blank" rel="noreferrer" style={{fontSize:11,color:"var(--blue)"}}>Izvor: AZVO, studij.hr</a>
               </div>
-
-              {/* Odabir obavijesti */}
-              <div style={{marginTop:12,marginBottom:10}}>
-                <div style={{fontSize:10,fontWeight:700,letterSpacing:".1em",textTransform:"uppercase",color:"var(--muted)",marginBottom:7}}>Obavijesti me za:</div>
-                <div className="notif-chips">
-                  {[
-                    {k:"rangliste",  label:"📋 Rang-liste"},
-                    {k:"rezultati",  label:"📊 Rezultati mature"},
-                    {k:"prijemni",   label:"🎓 Prijemni ispiti"},
-                    {k:"upisi",      label:"✍️ Rokovi prijava"},
-                  ].map(c=>(
-                    <div key={c.k} className={`notif-chip${notifChips.has(c.k)?" on":""}`} onClick={()=>toggleNotifChip(c.k)}>
-                      {notifChips.has(c.k)&&<span>✓</span>}{c.label}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Email unos */}
-              {!notifSent ? (
-                <>
-                  <div className="notif-input-row">
-                    <input
-                      type="email"
-                      className="notif-input"
-                      placeholder="tvoj@email.com"
-                      value={notifEmail}
-                      onChange={e=>setNotifEmail(e.target.value)}
-                      onKeyDown={e=>e.key==="Enter"&&handleNotifSubmit()}
-                    />
-                    <button
-                      className="notif-btn"
-                      onClick={handleNotifSubmit}
-                      disabled={notifLoading||!notifEmail.includes("@")||notifChips.size===0}
-                    >
-                      {notifLoading?"...":"Prijavi se"}
-                    </button>
-                  </div>
-                  <div style={{fontSize:10,color:"var(--muted)",marginTop:6}}>
-                    Bez spama. Odjava jednim klikom. Email se čuva lokalno.
-                  </div>
-                </>
-              ) : (
-                <div className="notif-success">
-                  <span style={{fontSize:20}}>✓</span>
-                  <div>
-                    <div>Prijavljeni ste za obavijesti!</div>
-                    <div style={{fontSize:11,fontWeight:400,opacity:.8,marginTop:2}}>{notifEmail} · {notifChips.size} kategorija</div>
-                  </div>
-                </div>
-              )}
-            </div>
 
             {/* ── REFERRAL GUMB ── */}
             <button className="ref-trigger-btn" onClick={()=>setShowReferral(true)}>
@@ -2405,10 +1899,10 @@ function KalkulatorInner() {
               <div className="leg-item"><div className="leg-dot high"/><span>Dobra šansa (+30)</span></div>
               <div className="leg-item"><div className="leg-dot mid" /><span>Granično (±30)</span></div>
               <div className="leg-item"><div className="leg-dot low" /><span>Rizično</span></div>
-              <div className="leg-item"><div className="leg-dot none"/><span>Premalo bodova</span></div>
+              <div className="leg-item"><div className="leg-dot none"/><span>Premalo bodova, nepotpun unos ili nepotvrđena formula</span></div>
             </div>
             <div className="notice" style={{marginTop:10}}>
-              <strong>Napomena:</strong> Pragovi su minimalni bodovi iz 2025. (AZVO). Orijentacijski alat.
+              <strong>Napomena:</strong> Prag je broj bodova koji je 2025. bio dovoljan za upis (AZVO). Sljedeći prag ovisi o prijavama i može biti drukčiji.
             </div>
           </div>
 
@@ -2429,7 +1923,7 @@ function KalkulatorInner() {
             {rightTab==="pregled"&&(
               <>
                 <div style={{display:"flex",gap:6,marginBottom:16,flexWrap:"wrap"}}>
-                  {[{key:"sve",label:"Svi",count:STUDIJI_2025.length,color:"var(--muted)"},{key:"high",label:"Dobra šansa",count:counts.high,color:"var(--green)"},{key:"mid",label:"Granično",count:counts.mid,color:"var(--gold)"},{key:"low",label:"Rizično",count:counts.low,color:"var(--red)"},{key:"fav",label:"Favoriti ♥",count:counts.fav,color:"var(--pink)",isFavTab:true}].map(({key,label,count,color,isFavTab})=>(
+                  {[{key:"sve",label:"Svi",count:STUDIJI_2025.length,color:"var(--muted)"},{key:"high",label:"Dobra šansa",count:counts.high,color:"var(--green)"},{key:"mid",label:"Granično",count:counts.mid,color:"var(--gold)"},{key:"low",label:"Rizično",count:counts.low,color:"var(--red)"},{key:"unknown",label:"Bez izračuna",count:counts.unknown,color:"var(--muted)"},{key:"fav",label:"Favoriti ♥",count:counts.fav,color:"var(--pink)",isFavTab:true}].map(({key,label,count,color,isFavTab})=>(
                     <button key={key} className={`tab-btn ${isFavTab?"fav-tab":""} ${showOnly===key?"active":""}`} onClick={()=>{setShowOnly(key);setOnlyFavs(key==="fav");}} style={{flex:1,textAlign:"center",minWidth:60}}>
                       <div style={{color,fontSize:16,fontWeight:700,fontFamily:"'Fraunces',serif",lineHeight:1}}>{count}</div>
                       <div style={{fontSize:10,marginTop:2}}>{label}</div>
@@ -2483,12 +1977,12 @@ function KalkulatorInner() {
 
                 <div className="sort-row">
                   <span className="sort-label">Sortiranje:</span>
-                  {[{key:"chance",label:"Po šansi"},{key:"prag",label:"Po pragu"},{key:"trend",label:"Po trendu"},{key:"naziv",label:"Abecedno"}].map(({key,label})=>(
+                  {[{key:"chance",label:"Po šansi"},{key:"prag",label:"Po pragu"},{key:"naziv",label:"Abecedno"}].map(({key,label})=>(
                     <button key={key} className={`sort-btn ${sort===key?"active":""}`} onClick={()=>setSort(key)}>{label}</button>
                   ))}
                 </div>
 
-                <div className="results-count">{isPaid?<>Prikazano <strong>{filtered.length}</strong> studija</>:<>Pronađeno <strong>{filtered.length}</strong> studija — otključaj s planom</>} — <span style={{fontSize:11,color:"var(--muted)"}}>klikni na studij za detalje i grafikon</span></div>
+                <div className="results-count">{isPaid?<>Prikazano <strong>{filtered.length}</strong> studija</>:<>Pronađeno <strong>{filtered.length}</strong> studija — otključaj s planom</>} — <span style={{fontSize:11,color:"var(--muted)"}}>klikni na studij za detalje</span></div>
 
                 <div className="results-paywall-wrap" style={{position:"relative"}}>
                 <div className="results-scroll">
@@ -2498,29 +1992,28 @@ function KalkulatorInner() {
                     <div className="empty-state"><div className="icon">🔍</div><p>Nema rezultata.</p></div>
                   ):(
                     filtered.map((s,i)=>{
-                      const pct=Math.min(100,Math.max(0,(s.mojiBodovi/s.prag)*100));
-                      const bc=s.chance==="high"?"var(--green)":s.chance==="mid"?"var(--gold)":s.chance==="low"?"var(--red)":"var(--muted)";
+                      const pct=s.diff===null?0:Math.min(100,(s.mojiBodovi/s.prag)*100);
+                      const bc=bojaSanse(s.chance);
                       const inComp=compareList.some(c=>c.studijKey===s.studijKey);
                       return(
                         <div key={i} className={`result-item chance-${s.chance}${s.isFav?" is-fav":""}${!isPaid?" blurred":""}`} onClick={()=>{if(!isPaid)return;setStudijModal(s);}}>
                           <div>
-                            <div className="result-name">{s.studij}{s.imaFormulu&&<span className="formula-badge">posebna formula</span>}</div>
+                            <div className="result-name">{s.studij}</div>
                             <div className="result-fak">{s.fakultet}·<span style={{fontSize:10,opacity:.7}}>{s.grad}</span></div>
-                            <div className="trend-row">
-                              <span className={`trend-badge ${s.trend.tip}`}>{s.trend.label}</span>
-                              {s.trend.diff!==null&&<span style={{fontSize:10,color:"var(--muted)"}}>2023:{PRAG_2023[s.studijKey]}</span>}
-                            </div>
-                            <div className="diff-bar-wrap">
-                              <div className="diff-bar-bg"><div className="diff-bar-fill" style={{width:`${pct}%`,background:bc}}/></div>
-                              <span className="diff-text" style={{color:bc}}>{s.diff>0?`+${Math.round(s.diff)}`:Math.round(s.diff)} bod</span>
-                            </div>
+                            {s.diff===null?(
+                              <div style={{fontSize:11,color:"var(--muted)",marginTop:4,lineHeight:1.4}}>{razlogBezSanse(s.izracun)}</div>
+                            ):(
+                              <div className="diff-bar-wrap">
+                                <div className="diff-bar-bg"><div className="diff-bar-fill" style={{width:`${pct}%`,background:bc}}/></div>
+                                <span className="diff-text" style={{color:bc}}>{razlika(s.diff)} bod</span>
+                              </div>
+                            )}
                           </div>
                           <div className="result-prag">
-                            <div className="result-prag-val">{s.prag}</div>
+                            <div className="result-prag-val">{bod(s.prag)}</div>
                             <div className="result-prag-lbl">prag 2025</div>
-                            {PRAG_2023[s.studijKey]&&<div className="result-prag-2023">{PRAG_2023[s.studijKey]}·2023</div>}
                           </div>
-                          <span className={`chance-badge ${s.chance}`}>{chanceLabel(s.chance)}</span>
+                          <span className={`chance-badge ${s.chance}`}>{chanceLabel(s.chance,s.izracun.status)}</span>
                           <div style={{display:"flex",flexDirection:"column",gap:4}} onClick={e=>e.stopPropagation()}>
                             <button className={`fav-btn ${s.isFav?"active":""}`} onClick={()=>toggleFav(s.studijKey)}>{s.isFav?"♥":"♡"}</button>
                             <button className={`compare-btn ${inComp?"in-compare":""}`} onClick={()=>toggleCmp(s)} disabled={!inComp&&compareList.length>=MAX_CMP}>{inComp?"✓":"⚖️"}</button>
@@ -2543,7 +2036,7 @@ function KalkulatorInner() {
                           Otključaj svih {filtered.length} studija i puni pregled šansi uz Standard ili Pro plan.
                         </div>
                         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"6px 16px",marginBottom:24,textAlign:"left",maxWidth:280,margin:"0 auto 24px"}}>
-                          {["350+ studija bez ograničenja","Šanse i pregled pragova","Trendovi 2021–2025","Favoriti i usporedba"].map(f=>(
+                          {[`${STUDIJI_2025.length} studija s pragovima`,`Šansa za ${POTVRDENI_STUDIJI.length} studija s potvrđenom formulom`,"Službeni izvori za svaki prag","Favoriti i usporedba"].map(f=>(
                             <div key={f} style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:"var(--txt)"}}>
                               <span style={{color:"var(--blue)",fontWeight:700,flexShrink:0}}>✓</span>{f}
                             </div>
@@ -2574,7 +2067,7 @@ function KalkulatorInner() {
             {/* ── TAB: Preporuke ── */}
             {rightTab==="preporuke"&&(
               <>
-                <div className="preporuke-intro"><strong>⭐ Preporuke za tebe</strong> — top studiji s realnom šansom na temelju tvojih {totalBodova} bodova. Klikni za detalje.</div>
+                <div className="preporuke-intro"><strong>⭐ Preporuke za tebe</strong> — top studiji s realnom šansom među studijima s potvrđenom formulom. Klikni za detalje.</div>
                 {preporuke.length===0?(
                   <div className="empty-state"><div className="icon">📉</div><p>Nema studija s realnom šansom.<br/>Pokušaj poboljšati bodove u simulaciji.</p></div>
                 ):(
@@ -2589,12 +2082,11 @@ function KalkulatorInner() {
                           <div className="preporuka-fak">{s.fakultet}·{s.grad}</div>
                           <div className="preporuka-meta">
                             <span className={`chance-badge ${s.chance}`}>{chanceLabel(s.chance)}</span>
-                            <span style={{fontSize:12,fontWeight:700,color:bc}}>{s.diff>0?`+${Math.round(s.diff)}`:Math.round(s.diff)} bod</span>
-                            <span className={`trend-badge ${s.trend.tip}`}>{s.trend.label}</span>
+                            <span style={{fontSize:12,fontWeight:700,color:bc}}>{razlika(s.diff)} bod</span>
                           </div>
                           <div className="diff-bar-wrap" style={{marginTop:8}}>
                             <div className="diff-bar-bg"><div className="diff-bar-fill" style={{width:`${pct}%`,background:bc}}/></div>
-                            <span style={{fontSize:10,color:"var(--muted)",whiteSpace:"nowrap"}}>{s.prag} prag</span>
+                            <span style={{fontSize:10,color:"var(--muted)",whiteSpace:"nowrap"}}>{bod(s.prag)} prag</span>
                           </div>
                         </div>
                         <button className={`fav-btn ${s.isFav?"active":""}`} onClick={e=>{e.stopPropagation();toggleFav(s.studijKey);}}>{s.isFav?"♥":"♡"}</button>
@@ -2625,77 +2117,14 @@ function KalkulatorInner() {
             {/* ── TAB: Vizualizacija ── */}
             {rightTab==="vizualizacija"&&(
               <>
-                {/* ── RADAR CHART ── */}
-                <div className="radar-wrap">
-                  <div className="viz-section-title">🕸️ Radar snaga vs. zahtjeva studija</div>
-                  <p style={{fontSize:12,color:"var(--muted)",marginBottom:12}}>
-                    Usporedi svoja područja snage s onim što studij traži. Odaberi studij za usporedbu.
-                  </p>
-
-                  {/* Odabir studija za usporedbu */}
-                  <div className="radar-studij-select">
-                    {[
-                      {key:"Medicina_Zagreb",          label:"🏥 MEF"},
-                      {key:"Elektrotehnika i IT i Računarstvo_Zagreb", label:"💻 FER"},
-                      {key:"Pravo_Zagreb",             label:"⚖️ Pravo"},
-                      {key:"Psihologija_Zagreb",       label:"🧠 Psihologija"},
-                      {key:"Arhitektura i urbanizam_Zagreb", label:"🏛️ Arhitektura"},
-                      {key:"Ekonomija_Zagreb",         label:"📈 Ekonomija"},
-                    ].map(s=>(
-                      <button key={s.key}
-                        className={`radar-studij-btn${radarStudij===s.key?" active":""}`}
-                        onClick={()=>setRadarStudij(p=>p===s.key?null:s.key)}
-                      >{s.label}</button>
+                <div className="viz-section">
+                  <div className="viz-section-title">📊 Raspodjela bodova</div>
+                  <p style={{fontSize:12,color:"var(--muted)",marginBottom:12}}>Koliko pojedini dio nosi na studijima s potvrđenom formulom. Klikni za svoj izračun.</p>
+                  <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+                    {allStudiji.filter(s=>s.izracun.status!=="nepotvrdeno").map(s=>(
+                      <button key={s.studijKey} className="sort-btn" onClick={()=>setStudijModal(s)}>{s.studij} ({s.grad})</button>
                     ))}
                   </div>
-
-                  {(()=>{
-                    // Korisnikove "snage" normalizirane na 0-100
-                    const moj = [
-                      {subject:"Hrvatski",  moji:Math.round(hr),        studij:radarStudij?{
-                        "Medicina_Zagreb":60,"Elektrotehnika i IT i Računarstvo_Zagreb":40,"Pravo_Zagreb":85,
-                        "Psihologija_Zagreb":70,"Arhitektura i urbanizam_Zagreb":55,"Ekonomija_Zagreb":55,
-                      }[radarStudij]||50:null},
-                      {subject:"Matematika", moji:Math.round(mat),      studij:radarStudij?{
-                        "Medicina_Zagreb":75,"Elektrotehnika i IT i Računarstvo_Zagreb":95,"Pravo_Zagreb":40,
-                        "Psihologija_Zagreb":55,"Arhitektura i urbanizam_Zagreb":65,"Ekonomija_Zagreb":70,
-                      }[radarStudij]||50:null},
-                      {subject:"Strani jez.",moji:Math.round(strani),   studij:radarStudij?{
-                        "Medicina_Zagreb":60,"Elektrotehnika i IT i Računarstvo_Zagreb":55,"Pravo_Zagreb":70,
-                        "Psihologija_Zagreb":65,"Arhitektura i urbanizam_Zagreb":60,"Ekonomija_Zagreb":65,
-                      }[radarStudij]||50:null},
-                      {subject:"Prirodosl.", moji:Math.round(Math.max(izb1,izb2)), studij:radarStudij?{
-                        "Medicina_Zagreb":95,"Elektrotehnika i IT i Računarstvo_Zagreb":80,"Pravo_Zagreb":20,
-                        "Psihologija_Zagreb":60,"Arhitektura i urbanizam_Zagreb":35,"Ekonomija_Zagreb":30,
-                      }[radarStudij]||50:null},
-                      {subject:"Prosjek",   moji:Math.round((prosjek-1)/4*100), studij:radarStudij?{
-                        "Medicina_Zagreb":90,"Elektrotehnika i IT i Računarstvo_Zagreb":80,"Pravo_Zagreb":80,
-                        "Psihologija_Zagreb":85,"Arhitektura i urbanizam_Zagreb":75,"Ekonomija_Zagreb":75,
-                      }[radarStudij]||70:null},
-                      {subject:"Izborni",   moji:Math.round((izb1+izb2)/2), studij:radarStudij?{
-                        "Medicina_Zagreb":80,"Elektrotehnika i IT i Računarstvo_Zagreb":70,"Pravo_Zagreb":55,
-                        "Psihologija_Zagreb":65,"Arhitektura i urbanizam_Zagreb":60,"Ekonomija_Zagreb":60,
-                      }[radarStudij]||50:null},
-                    ];
-                    return(
-                      <ResponsiveContainer width="100%" height={280}>
-                        <RadarChart cx="50%" cy="50%" outerRadius="75%" data={moj}>
-                          <PolarGrid stroke="var(--border)" strokeDasharray="3 3"/>
-                          <PolarAngleAxis dataKey="subject" tick={{fill:"var(--muted)",fontSize:11,fontFamily:"DM Sans"}}/>
-                          <PolarRadiusAxis angle={30} domain={[0,100]} tick={{fill:"var(--muted)",fontSize:9}} tickCount={4}/>
-                          <Radar name="Moji bodovi" dataKey="moji" stroke="var(--blue)" fill="var(--blue)" fillOpacity={0.25} strokeWidth={2}/>
-                          {radarStudij&&<Radar name="Zahtjevi studija" dataKey="studij" stroke="var(--gold)" fill="var(--gold)" fillOpacity={0.15} strokeWidth={2} strokeDasharray="5 3"/>}
-                          <Tooltip contentStyle={{background:"#0e1220",border:"1px solid #1e2440",borderRadius:8,fontSize:12}} formatter={(v,n)=>[`${v}%`,n]}/>
-                        </RadarChart>
-                      </ResponsiveContainer>
-                    );
-                  })()}
-
-                  <div className="radar-legend">
-                    <div className="radar-legend-item"><div className="radar-legend-dot" style={{background:"var(--blue)"}}/> Moji bodovi (normalizirani)</div>
-                    {radarStudij&&<div className="radar-legend-item"><div className="radar-legend-dot" style={{background:"var(--gold)"}}/> Zahtjevi odabranog studija</div>}
-                  </div>
-                  {!radarStudij&&<p style={{fontSize:11,color:"var(--muted)",textAlign:"center",marginTop:8}}>Odaberi studij gore da vidiš usporedbu ⬆</p>}
                 </div>
 
                 <div className="viz-section">
@@ -2705,7 +2134,6 @@ function KalkulatorInner() {
                   </p>
                   <KartaHrvatske
                     studiji={allStudiji}
-                    totalBodova={totalBodova}
                     onGradClick={g=>setSelectedGrad(g===selectedGrad?null:g)}
                     selectedGrad={selectedGrad}
                   />
@@ -2746,39 +2174,19 @@ function KalkulatorInner() {
                   </div>
                 </div>
 
-                <div className="viz-section">
-                  <div className="viz-section-title">📈 Kretanje pragova (2021–2025)</div>
-                  <p style={{fontSize:12,color:"var(--muted)",marginBottom:12}}>Klikni na studij za detaljan grafikon s tvojim bodovima.</p>
-                  <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
-                    {Object.entries(POVIJEST).slice(0,10).map(([key])=>{
-                      const s=allStudiji.find(x=>x.studijKey===key);
-                      if(!s)return null;
-                      const bc=s.chance==="high"?"rgba(62,207,110,.3)":s.chance==="mid"?"rgba(233,180,70,.3)":"var(--border)";
-                      return(
-                        <button key={key} onClick={()=>setStudijModal(s)}
-                          style={{padding:"5px 10px",borderRadius:8,border:`1px solid ${bc}`,background:"var(--s2)",color:"var(--txt)",fontSize:11,cursor:"pointer",fontFamily:"'DM Sans',sans-serif",transition:"background .15s"}}
-                          onMouseOver={e=>e.currentTarget.style.background="var(--s3)"}
-                          onMouseOut={e=>e.currentTarget.style.background="var(--s2)"}>
-                          {s.studij.split("(")[0].trim().substring(0,22)}
-                        </button>
-                      );
-                    })}
-                    <span style={{fontSize:11,color:"var(--muted)",padding:"5px 4px",alignSelf:"center"}}>+ klikni bilo koji studij</span>
-                  </div>
-                </div>
               </>
             )}
 
             {/* ── TAB: Simulacija ── */}
             {rightTab==="simulacija"&&(
               <>
-                <div className="sim-intro"><strong>Simulacija &quot;što ako&quot;</strong> — pomakni slidere i vidi koji se studiji otključavaju.</div>
-                {SIM_FIELDS.map(({key,label,step,isFloat,isPrijemni})=>{
-                  const cur=scores[key],max=maxGain(key),val=simDelta[key],afterVal=isFloat?(cur+val).toFixed(1):cur+val;
+                <div className="sim-intro"><strong>Simulacija &quot;što ako&quot;</strong> — pomakni klizače i vidi što bi se promijenilo{cilj?` za ${cilj.studij} (${cilj.grad})`:". Za zbroj bodova prvo odaberi studij uz svoj unos"}.</div>
+                {SIM_FIELDS.filter(f=>!f.isPrijemni||ciljProvjera).filter(f=>!/^izb/.test(f.key)||scores[`${f.key}Predmet`]).map(({key,label,step,isFloat,isPrijemni})=>{
+                  const cur=trenutno(key),max=maxGain(key),val=simDelta[key],afterVal=isFloat?(cur+val).toFixed(1):cur+val;
                   return(
                     <div key={key} className="sim-slider-row" style={isPrijemni?{paddingTop:12,marginTop:4,borderTop:"1px solid var(--border)"}:{}}>
                       <div className="sim-slider-label">
-                        <span className="sim-slider-name">{label}{isPrijemni&&<span style={{fontSize:10,color:"var(--gold)",marginLeft:6,fontWeight:600}}>MEF/AF/KIF</span>}</span>
+                        <span className="sim-slider-name">{label}{isPrijemni&&<span style={{fontSize:10,color:"var(--gold)",marginLeft:6,fontWeight:600}}>{cilj?.fakultet}</span>}</span>
                         <span className="sim-slider-vals">{isFloat?cur.toFixed(1):cur}{val>0?<> → <strong>+{isFloat?val.toFixed(1):val}={afterVal}{isFloat?"/5.0":"%"}</strong></>:<span style={{color:"var(--muted)"}}> (bez promjene)</span>}</span>
                       </div>
                       <input type="range" min="0" max={max} step={step} value={val} className="sim-range" style={{accentColor:isPrijemni?"var(--gold)":"var(--teal)"}} onChange={e=>setSimDelta(d=>({...d,[key]:isFloat?parseFloat(e.target.value):parseInt(e.target.value,10)}))}/>
@@ -2787,39 +2195,39 @@ function KalkulatorInner() {
                 })}
                 <div className={`sim-result-box ${simGain>0?"has-gain":""}`}>
                   <div className="sim-scores-grid">
-                    <div className="sim-score-cell"><div className="sim-score-val" style={{color:"var(--muted)"}}>{totalBodova}</div><div className="sim-score-lbl">Trenutno</div></div>
-                    <div className="sim-score-cell"><div className="sim-score-val" style={{color:simGain>0?"var(--green)":"var(--muted)"}}>{simTotal}</div><div className="sim-score-lbl">S poboljšanjem</div></div>
-                    <div className="sim-score-cell"><div className="sim-score-val" style={{color:simGain>0?"var(--green)":"var(--muted)"}}>{simGain>0?`+${simGain}`:simGain}</div><div className="sim-score-lbl">Razlika</div></div>
+                    <div className="sim-score-cell"><div className="sim-score-val" style={{color:"var(--muted)"}}>{bod(cilj?.mojiBodovi)}</div><div className="sim-score-lbl">Trenutno</div></div>
+                    <div className="sim-score-cell"><div className="sim-score-val" style={{color:simGain>0?"var(--green)":"var(--muted)"}}>{bod(simCilj?.mojiBodovi)}</div><div className="sim-score-lbl">S poboljšanjem</div></div>
+                    <div className="sim-score-cell"><div className="sim-score-val" style={{color:simGain>0?"var(--green)":"var(--muted)"}}>{cilj?razlika(simGain):"—"}</div><div className="sim-score-lbl">Razlika</div></div>
                   </div>
                   <div className="sim-bar-section">
                     <div className="sim-bar-label">Vizualni prikaz (od 1000 bod)</div>
                     <div style={{marginBottom:8}}>
                       <div style={{fontSize:11,color:"var(--muted)",marginBottom:4}}>Trenutno</div>
-                      <div className="sim-compare-bar"><div className="sim-compare-bar-fill" style={{width:`${barPct}%`,background:"linear-gradient(90deg,var(--blue),var(--violet))"}}><span>{totalBodova} bod</span></div></div>
+                      <div className="sim-compare-bar"><div className="sim-compare-bar-fill" style={{width:`${barPct}%`,background:"linear-gradient(90deg,var(--blue),var(--violet))"}}><span>{bod(cilj?.mojiBodovi)} bod</span></div></div>
                     </div>
                     <div>
                       <div style={{fontSize:11,color:"var(--muted)",marginBottom:4}}>S poboljšanjem</div>
                       <div className="sim-compare-bar">
-                        <div className="sim-compare-bar-fill" style={{width:`${barPct}%`,background:"linear-gradient(90deg,var(--blue),var(--violet))"}}><span>{totalBodova} bod</span></div>
-                        {simGain>0&&<div className="sim-compare-bar-gain" style={{left:`${barPct}%`,width:`${simBarPct-barPct}%`,background:"linear-gradient(90deg,var(--teal),var(--green))"}}><span>+{simGain}</span></div>}
+                        <div className="sim-compare-bar-fill" style={{width:`${barPct}%`,background:"linear-gradient(90deg,var(--blue),var(--violet))"}}><span>{bod(cilj?.mojiBodovi)} bod</span></div>
+                        {simGain>0&&<div className="sim-compare-bar-gain" style={{left:`${barPct}%`,width:`${simBarPct-barPct}%`,background:"linear-gradient(90deg,var(--teal),var(--green))"}}><span>+{bod(simGain)}</span></div>}
                       </div>
                     </div>
                   </div>
-                  {simGain>0&&(
+                  {simPromjena&&(
                     <div className="sim-unlock-section">
                       <div className="sim-unlock-title">🔓 {simUnlocked.length>0?`${simUnlocked.length} ${simUnlocked.length===1?"studij se otključava":"studija se otključava"}`:"Nema novih otključanih studija"}</div>
-                      {simUnlocked.length===0&&<div className="sim-empty">Već imaš šansu na svim studijima u ovom rasponu.</div>}
+                      {simUnlocked.length===0&&<div className="sim-empty">Nijedan studij s potvrđenom formulom ne prelazi u bolju skupinu.</div>}
                       {simUnlocked.slice(0,6).map((s,i)=>{
-                        const ac=getChance(calcTotal(simScores,`${s.studij}_${s.grad}`),s.prag);
+                        const ac=s.chance;
                         const col=ac==="high"?{bg:"rgba(62,207,110,.15)",color:"var(--green)"}:{bg:"rgba(233,180,70,.15)",color:"var(--gold)"};
                         return(<div key={i} className="sim-unlock-item"><div><div className="sim-unlock-name">{s.studij}</div><div className="sim-unlock-fak">{s.fakultet}·{s.grad}</div></div><span className="sim-unlock-badge" style={{background:col.bg,color:col.color}}>{chanceLabel(ac)}</span></div>);
                       })}
                       {simUnlocked.length>6&&<div style={{fontSize:11,color:"var(--muted)",textAlign:"center",paddingTop:8}}>+ još {simUnlocked.length-6} studija</div>}
                     </div>
                   )}
-                  {simGain===0&&<div className="sim-empty">Pomakni slidere gore da vidiš učinak.</div>}
+                  {!simPromjena&&<div className="sim-empty">Pomakni klizače gore da vidiš učinak.</div>}
                 </div>
-                {simGain>0&&<button className="sim-reset-btn" onClick={resetSim}>↺ Resetiraj simulaciju</button>}
+                {simPromjena&&<button className="sim-reset-btn" onClick={resetSim}>↺ Resetiraj simulaciju</button>}
               </>
             )}
           </div>
@@ -2833,19 +2241,19 @@ function KalkulatorInner() {
       {showKb&&<KeyboardShortcutsModal onClose={()=>setShowKb(false)}/>}
 
       {/* ── AI CHAT MODAL ── */}
-      {aiEnabled&&showChat&&<AIChatModal onClose={()=>setShowChat(false)} totalBodova={totalBodova} scores={scores} allStudiji={allStudiji} favoriti={favoriti}/>}
+      {aiEnabled&&showChat&&<AIChatModal onClose={()=>setShowChat(false)} cilj={cilj} scores={scores} allStudiji={allStudiji} favoriti={favoriti}/>}
 
       {/* ── PLAN USPOREDBA MODAL ── */}
       {showPlanModal&&<PlanUsporedbaModal onClose={()=>setShowPlanModal(false)} onGoToPro={goToPro}/>}
 
       {/* ── REFERRAL MODAL ── */}
-      {showReferral&&<ReferralModal onClose={()=>setShowReferral(false)} profil={profil} totalBodova={totalBodova}/>}
+      {showReferral&&<ReferralModal onClose={()=>setShowReferral(false)} profil={profil}/>}
 
       {/* ── ANKETA INTERESA MODAL ── */}
-      {showAnketa&&<AnketaInteresa onClose={()=>setShowAnketa(false)} allStudiji={allStudiji} totalBodova={totalBodova}/>}
+      {showAnketa&&<AnketaInteresa onClose={()=>setShowAnketa(false)} allStudiji={allStudiji} cilj={cilj}/>}
 
       {/* ── PRIJEMNI KALKULATOR MODAL ── */}
-      {showPrijemni&&<PrijemniKalkulator onClose={()=>setShowPrijemni(false)} totalBodova={totalBodova}/>}
+      {showPrijemni&&<PrijemniKalkulator onClose={()=>setShowPrijemni(false)} scores={scores} setScore={setScore}/>}
 
       {/* ── AI CHAT FAB — sakriven dok AI_ENDPOINTS_ENABLED nije true ── */}
       {aiEnabled && (
@@ -2885,7 +2293,7 @@ function KalkulatorInner() {
           <div className="share-modal">
             <div className="share-handle"/>
             <div className="share-modal-title">Podijeli rezultate</div>
-            <div className="share-modal-sub">{totalBodova} bodova · {counts.fav} favorita</div>
+            <div className="share-modal-sub">{cilj&&`${cilj.studij}: ${bod(cilj.mojiBodovi)} bodova · `}{counts.fav} favorita</div>
             <div className="share-grid">
               <button className="share-btn wb" onClick={()=>{handleShareWhatsApp();setShowShare(false);}}>
                 <span className="share-btn-icon">💬</span>

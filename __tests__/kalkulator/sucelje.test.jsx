@@ -29,8 +29,8 @@ beforeEach(() => {
     if (posluzitelj.kvar) return new Response('{}', { status: 503 });
     if (plan.isPaid) return Response.json({ svi: true, odabrani: null, pragovi: PRAGOVI_2025 });
     const trazen = init?.method === 'POST' ? JSON.parse(init.body).studij : null;
-    if (plan.user && trazen) posluzitelj.racun ??= trazen;
-    const odabrani = plan.user ? posluzitelj.racun : trazen;
+    if (trazen) posluzitelj.racun ??= trazen;
+    const odabrani = posluzitelj.racun;
     return Response.json({ svi: false, odabrani, pragovi: odabrani ? { [odabrani]: PRAGOVI_2025[odabrani] } : {} });
   }));
   window.history.replaceState({}, '', '/kalkulator');
@@ -92,20 +92,39 @@ const odaberiBesplatno = async () => {
   expect(await screen.findByText('101,7 iznad praga')).toBeTruthy();
 };
 
-it.each([['gost', null], ['bez plana', { id: 'u1' }]])('%s: prag jednog studija uz potvrdu, i nakon ponovnog otvaranja', async (_, user) => {
-  Object.assign(plan, { isPaid: false, isPro: false, user });
+it('gost vidi bodove, a za prag se registrira i vraća na isti studij', async () => {
+  Object.assign(plan, { isPaid: false, isPro: false, user: null });
+  localStorage.setItem('maturix_scores', JSON.stringify(medicinar));
+  localStorage.setItem('maturix_besplatni_studij', '"Medicina_Zagreb"');
+  const { container } = await render(<Calculator />);
+  odaberi('Medicina_Zagreb');
+  expect(screen.getByTestId('cilj-bodovi').textContent).toBe('756');
+  expect(container.querySelector('.total-box').textContent).not.toMatch(/654|iznad praga|nedostaje ti/);
+  expect(fetch).not.toHaveBeenCalled();
+  const kamo = new URL(screen.getByRole('link', { name: 'Besplatno se registriraj za prag' }).href);
+  expect(kamo.pathname).toBe('/prijava');
+  // Povratak u drugom pregledniku: studij dolazi iz adrese i ne ostaje u njoj.
+  cleanup(); localStorage.removeItem('maturix_cilj');
+  window.history.replaceState({}, '', kamo.searchParams.get('redirect'));
+  plan.user = { id: 'u1' };
+  await render(<Calculator />);
+  expect(screen.getByLabelText('Bodovi za studij').value).toBe('Medicina_Zagreb');
+  expect(window.location.search).toBe('');
+  expect(screen.getByRole('button', { name: 'Prikaži prag i razliku besplatno' })).toBeTruthy();
+});
+
+it('bez plana: prag jednog studija uz potvrdu, i nakon ponovnog otvaranja', async () => {
+  Object.assign(plan, { isPaid: false, isPro: false });
   localStorage.setItem('maturix_scores', JSON.stringify(medicinar));
   await render(<Calculator />);
   odaberi('Medicina_Zagreb');
-  expect(screen.getByTestId('cilj-bodovi').textContent).toBe('756');
   fireEvent.click(screen.getByRole('button', { name: 'Prikaži prag i razliku besplatno' }));
   fireEvent.click(screen.getByRole('button', { name: 'Odustani' }));
   expect(fetch.mock.calls.filter(([, i]) => i?.method === 'POST')).toHaveLength(0);
   await odaberiBesplatno();
-  cleanup(); fetch.mockClear();
+  cleanup();
   await render(<Calculator />);
   expect(screen.getByText('101,7 iznad praga')).toBeTruthy();
-  expect(fetch).toHaveBeenCalledTimes(user ? 1 : 0);
   odaberi('Ekonomija_Zagreb');
   expect(screen.queryByText(/iznad praga/)).toBeNull();
   expect(screen.getByRole('button', { name: /Prag i razlika uz Standard ili Pro/ })).toBeTruthy();
@@ -154,7 +173,7 @@ it('usporedba planova odgovara stvarnim pravima', async () => {
   await render(<Calculator />);
   fireEvent.click(screen.getByRole('button', { name: /Simulacija/ }));
   const redak = (naziv) => within(screen.getByRole('dialog', { name: 'Usporedi planove' })).getByRole('row', { name: new RegExp(naziv) }).textContent;
-  expect(redak('Prag i razlika')).toBe('Prag i razlika1 studijsvisvi');
+  expect(redak('Prag i razlika')).toBe('Prag i razlika, uz račun1 studijsvisvi');
   expect(redak('Usporedba do 3')).toBe('Usporedba do 3 studija—ne✓da✓da');
   expect(redak('Simulacija')).toBe('Simulacija bodova—ne—ne✓da');
 });
@@ -181,16 +200,6 @@ it('pogreška uz plan ne nudi besplatni izbor, a kartice rade i bez pragova', as
     expect(container.textContent).not.toMatch(/NaN|undefined/);
     expect(container.textContent).toContain('Bez pragova nema razlike ni šanse');
   }
-});
-
-it('gost s ranijim izborom šalje ga kao gost, a zapis bez praga traži samo jednom', async () => {
-  Object.assign(plan, { isPaid: false, isPro: false, user: null });
-  localStorage.setItem('maturix_besplatni_studij', '"Medicina_Zagreb"');
-  await render(<Calculator />);
-  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ studij: 'Medicina_Zagreb', racun: false });
-  cleanup();
-  await render(<Calculator />);
-  expect(fetch).toHaveBeenCalledOnce();
 });
 
 it('promjena računa ne prenosi prag, ni kad raniji odgovor kasni', async () => {

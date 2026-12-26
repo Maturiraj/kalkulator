@@ -186,6 +186,9 @@ export function UnosMature({ scores, setScore, glasovniGumb }) {
             <span className="score-max">%</span>
           </div>
         </div>
+        {PROVJERE[provjera].dijelovi?.some((d) => d.min) && (
+          <p className="izr-napomena">Postoji i uvjet po dijelovima: {PROVJERE[provjera].dijelovi.filter((d) => d.min).map((d) => `${d.naziv} najmanje ${d.min} od ${d.max}`).join(', ')}. Iz ukupnog postotka ga ne provjeravamo.</p>
+        )}
       </div>
     </>
   );

@@ -108,7 +108,7 @@ export function CiljaniStudij({ cilj, setCilj, studij, pristup, imaPlan, prijavl
             <p className="izr-napomena" role="status">Učitavam prag…</p>
           ) : !prijavljen ? (
             <>
-              <a className="izr-otkljucaj" href={`/prijava?redirect=${encodeURIComponent(`/kalkulator?studij=${encodeURIComponent(studij.studijKey)}`)}`}>Besplatno se registriraj za prag</a>
+              <a className="izr-otkljucaj" href={`/prijava?redirect=${encodeURIComponent(`/kalkulator?studij=${encodeURIComponent(studij.studijKey)}`)}`}>Prijavi se ili registriraj za prag</a>
               <p className="izr-napomena">Uz besplatan račun vidiš prag i razliku za jedan studij. Vraćamo te na {studij.studij} ({studij.grad}).</p>
             </>
           ) : imaPlan || (pristup.greska && !besplatni) ? (

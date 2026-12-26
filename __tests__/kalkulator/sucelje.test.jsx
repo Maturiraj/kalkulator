@@ -101,7 +101,7 @@ it('gost vidi bodove, a za prag se registrira i vraća na isti studij', async ()
   expect(screen.getByTestId('cilj-bodovi').textContent).toBe('756');
   expect(container.querySelector('.total-box').textContent).not.toMatch(/654|iznad praga|nedostaje ti/);
   expect(fetch).not.toHaveBeenCalled();
-  const kamo = new URL(screen.getByRole('link', { name: 'Besplatno se registriraj za prag' }).href);
+  const kamo = new URL(screen.getByRole('link', { name: 'Prijavi se ili registriraj za prag' }).href);
   expect(kamo.pathname).toBe('/prijava');
   // Povratak u drugom pregledniku: studij dolazi iz adrese i ne ostaje u njoj.
   cleanup(); localStorage.removeItem('maturix_cilj');

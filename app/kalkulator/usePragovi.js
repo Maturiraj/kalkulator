@@ -14,7 +14,7 @@ async function zatrazi(init) {
   if (!res.ok || !tijelo?.pragovi) throw new Error(tijelo?.error || 'Pragovi se trenutačno ne mogu učitati. Pokušaj ponovno.');
   return tijelo;
 }
-const odaberi = (studij) => zatrazi({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ studij }) });
+const odaberi = (studij, racun) => zatrazi({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ studij, racun }) });
 
 function citaj(kljuc) {
   try { return JSON.parse(localStorage.getItem(kljuc) || 'null'); } catch { return null; }
@@ -32,7 +32,7 @@ async function ucitajGosta() {
   if (typeof studij !== 'string' || !Object.hasOwn(FORMULE, studij)) return PRAZNO;
   const prag = citaj(LS_PRAG)?.[studij];
   if (Number.isFinite(prag)) return { svi: false, odabrani: studij, pragovi: { [studij]: prag } };
-  const novo = await odaberi(studij);
+  const novo = await odaberi(studij, false);
   zapamtiGosta(novo);
   return novo;
 }
@@ -55,7 +55,7 @@ export function usePragovi({ userId, isPaid, spremno }) {
 
   const potvrdi = useCallback(async (studij) => {
     try {
-      const d = await odaberi(studij);
+      const d = await odaberi(studij, !!userId);
       if (!userId) zapamtiGosta(d);
       setStanje((s) => (s.za === za ? { ...d, za, greska: null } : s));
     } catch (e) {

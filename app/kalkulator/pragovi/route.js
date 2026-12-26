@@ -26,7 +26,10 @@ const nedostupno = (error) => {
 }
 
 async function korisnik() {
-  const { data: { user } } = await (await createClient()).auth.getUser()
+  const { data, error } = await (await createClient()).auth.getUser()
+  // Bez prijave Supabase vraća 4xx. Kvar provjere nije isto što i gost.
+  if (error && error.name !== 'AuthSessionMissingError' && !(error.status >= 400 && error.status < 500)) throw error
+  const user = data?.user
   return user && { id: user.id, imaPlan: tierAtLeast(await getUserTier(user.id), 'starter') }
 }
 
@@ -42,14 +45,18 @@ export async function GET() {
   } catch (error) { return nedostupno(error) }
 }
 
-/** Odabire besplatni studij. Uz račun vrijedi prvi izbor, i kad zahtjev traži drugi. */
+/**
+ * Odabire besplatni studij: { studij, racun }. Uz račun vrijedi prvi izbor, i kad zahtjev traži drugi.
+ * racun kaže što je stranica prikazala korisniku; trajni izbor ne nastaje iz prikaza za gosta.
+ */
 export async function POST(request) {
-  const studij = (await request.json().catch(() => null))?.studij
-  if (typeof studij !== 'string' || !Object.hasOwn(FORMULE, studij)) {
+  const { studij, racun } = (await request.json().catch(() => null)) ?? {}
+  if (typeof racun !== 'boolean' || typeof studij !== 'string' || !Object.hasOwn(FORMULE, studij)) {
     return odgovor({ error: 'Odaberi studij s popisa.' }, 400)
   }
   try {
     const u = await korisnik()
+    if (!!u !== racun) return odgovor({ error: 'Tvoja se prijava promijenila. Osvježi stranicu.' }, 409)
     if (!u) {
       const { limited, retryAfterSec } = await checkRateLimitByKey(kljucPosiljatelja(request.headers), 'kalkulator-pragovi', RAZMAK_MS)
       return limited

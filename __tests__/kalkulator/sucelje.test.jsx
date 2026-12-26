@@ -64,7 +64,7 @@ it('sve kartice rade s ciljem i bez njega', async () => {
   const view = await render(<Calculator />);
   for (const cilj of ['', 'Medicina_Zagreb']) {
     odaberi(cilj);
-    for (const kartica of [/Preporuke/, /Vizualizacija/, /Simulacija/, /Pregled/]) fireEvent.click(screen.getByRole('button', { name: kartica }));
+    for (const kartica of [/Preporuke/, /Vizualizacija/, /Simulacija/, /Pregled/]) fireEvent.click(within(view.container.querySelector('.main-tabs')).getByRole('button', { name: kartica }));
     expect(view.container.textContent).not.toMatch(/NaN|undefined/);
   }
 });
@@ -128,11 +128,25 @@ it('bez plana popis je neutralan: bez praga, razlike, šanse i usporedbe', async
   localStorage.setItem('maturix_scores', JSON.stringify(medicinar));
   const { container } = await render(<Calculator />);
   const popis = container.querySelector('.results-scroll');
-  expect(popis.querySelectorAll('.result-item').length).toBeGreaterThan(300);
+  expect(popis.querySelectorAll('.result-item')).toHaveLength(50);
   expect(popis.querySelector('.result-prag, .diff-text, .compare-btn, .chance-high, .chance-mid')).toBeNull();
   expect(popis.textContent).not.toMatch(/prag|šansa|\d{3}/i);
   expect(screen.queryByRole('button', { name: 'Po pragu' })).toBeNull();
   expect(screen.queryByRole('button', { name: /Dobra šansa/ })).toBeNull();
+});
+
+it('popis se crta po 50 studija, a novi filtar kreće od početka', async () => {
+  const { container } = await render(<Calculator />);
+  const redaka = () => container.querySelectorAll('.result-item').length;
+  const trazi = (v) => fireEvent.change(container.querySelector('.search-input'), { target: { value: v } });
+  expect(redaka()).toBe(50);
+  fireEvent.click(screen.getByRole('button', { name: 'Prikaži još 50' }));
+  expect(redaka()).toBe(100);
+  trazi('metalurgija');
+  expect(redaka()).toBeGreaterThan(0);
+  expect(screen.queryByRole('button', { name: /Prikaži još/ })).toBeNull();
+  trazi('');
+  expect(redaka()).toBe(50);
 });
 
 it('kvar poslužitelja javlja i nudi ponovni pokušaj', async () => {
@@ -146,13 +160,55 @@ it('kvar poslužitelja javlja i nudi ponovni pokušaj', async () => {
   expect(await screen.findByText('101,7 iznad praga')).toBeTruthy();
 });
 
+it('pogreška uz plan ne nudi besplatni izbor, a kartice rade i bez pragova', async () => {
+  posluzitelj.kvar = true;
+  localStorage.setItem('maturix_scores', JSON.stringify(medicinar));
+  const { container } = await render(<Calculator />);
+  odaberi('Medicina_Zagreb');
+  expect(screen.queryByRole('button', { name: 'Prikaži prag i razliku besplatno' })).toBeNull();
+  for (const kartica of [/Preporuke/, /Vizualizacija/, /Simulacija/, /Pregled/]) {
+    fireEvent.click(within(container.querySelector('.main-tabs')).getByRole('button', { name: kartica }));
+    expect(container.textContent).not.toMatch(/NaN|undefined/);
+    expect(container.textContent).toContain('Bez pragova nema razlike ni šanse');
+  }
+});
+
+it('gost s ranijim izborom šalje ga kao gost, a zapis bez praga traži samo jednom', async () => {
+  Object.assign(plan, { isPaid: false, isPro: false, user: null });
+  localStorage.setItem('maturix_besplatni_studij', '"Medicina_Zagreb"');
+  await render(<Calculator />);
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ studij: 'Medicina_Zagreb', racun: false });
+  cleanup();
+  await render(<Calculator />);
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+it('promjena računa ne prenosi prag, ni kad raniji odgovor kasni', async () => {
+  Object.assign(plan, { isPaid: false, isPro: false });
+  localStorage.setItem('maturix_scores', JSON.stringify(medicinar));
+  localStorage.setItem('maturix_cilj', '"Medicina_Zagreb"');
+  let kasni;
+  fetch.mockImplementationOnce(() => new Promise((ok) => { kasni = ok; }));
+  const view = prikaz(<Calculator />);
+  await waitFor(() => expect(kasni).toBeTruthy());
+  plan.user = { id: 'u2' };
+  view.rerender(<Calculator />);
+  await screen.findByRole('button', { name: 'Prikaži prag i razliku besplatno' });
+  kasni(Response.json({ svi: false, odabrani: 'Medicina_Zagreb', pragovi: { Medicina_Zagreb: 654.3 } }));
+  await new Promise((ok) => setTimeout(ok, 0));
+  expect(screen.queryByText(/iznad praga/)).toBeNull();
+});
+
 it('odjavom nestaju pragovi prethodnog računa', async () => {
   localStorage.setItem('maturix_scores', JSON.stringify(medicinar));
   const view = await render(<Calculator />);
   odaberi('Medicina_Zagreb');
   expect(screen.getByText('101,7 iznad praga')).toBeTruthy();
+  fireEvent.click(view.container.querySelector('.result-item'));
+  expect(screen.getByRole('dialog')).toBeTruthy();
   Object.assign(plan, { isPaid: false, isPro: false, user: null });
   view.rerender(<Calculator />);
+  expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.queryByText(/iznad praga/)).toBeNull();
 });
 

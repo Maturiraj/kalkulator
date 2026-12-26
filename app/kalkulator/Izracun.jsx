@@ -80,7 +80,7 @@ function BesplatniIzbor({ studij, prijavljen, onPotvrdi }) {
 }
 
 /** Odabrani studij: bodovi po službenoj formuli i koliko nedostaje do praga. */
-export function CiljaniStudij({ cilj, setCilj, studij, pristup, prijavljen, onPlan }) {
+export function CiljaniStudij({ cilj, setCilj, studij, pristup, imaPlan, prijavljen, onPlan }) {
   const i = studij?.izracun;
   const razlog = i && razlogBezSanse(i);
   const vidiPrag = Number.isFinite(studij?.prag);
@@ -106,9 +106,9 @@ export function CiljaniStudij({ cilj, setCilj, studij, pristup, prijavljen, onPl
             </p>
           ) : pristup.ucitava ? (
             <p className="izr-napomena" role="status">Učitavam prag…</p>
-          ) : pristup.greska && (pristup.svi || !besplatni) ? (
+          ) : imaPlan || (pristup.greska && !besplatni) ? (
             <>
-              <p className="izr-upozorenje uvjet" role="alert">{pristup.greska}</p>
+              <p className="izr-upozorenje uvjet" role="alert">{pristup.greska ?? 'Prag trenutačno nije dostupan.'}</p>
               <button type="button" className="izr-otkljucaj" onClick={pristup.ponovi}>Pokušaj ponovno</button>
             </>
           ) : besplatni ? (
@@ -236,7 +236,7 @@ export function StudijModal({ studij, onClose }) {
         </div>
         {usporedivo && <div className="termometar-bar"><div className="termometar-fill" style={{ width: `${Math.min(100, (mojiBodovi / prag) * 100)}%`, background: boja }} /></div>}
         <span className={`chance-badge ${chance}`}>{chanceLabel(chance, i.status)}</span>
-        {!usporedivo && <p className={`izr-upozorenje ${i.status}`}>{razlogBezSanse(i)}</p>}
+        {!usporedivo && razlogBezSanse(i) && <p className={`izr-upozorenje ${i.status}`}>{razlogBezSanse(i)}</p>}
         <Dijelovi izracun={i} />
         <Napomene kljuc={studij.studijKey} />
         <p className="izr-napomena">Nemamo potvrđene pragove prijašnjih godina, pa trend ne prikazujemo.</p>

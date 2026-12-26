@@ -59,9 +59,11 @@ function Dijelovi({ izracun }) {
 }
 
 /** Odabrani studij: bodovi po službenoj formuli i koliko nedostaje do praga. */
-export function CiljaniStudij({ cilj, setCilj, studij, isPaid, onOtkljucaj }) {
+export function CiljaniStudij({ cilj, setCilj, studij, isPaid, besplatniStudij, onBesplatno, onPlan }) {
   const i = studij?.izracun;
   const razlog = i && razlogBezSanse(i);
+  const vidiPrag = isPaid || (studij && besplatniStudij === studij.studijKey);
+  const besplatni = POTVRDENI_STUDIJI.find((s) => studijKey(s) === besplatniStudij);
   return (
     <div className="total-box">
       <label className="total-label" htmlFor="ciljani-studij">Bodovi za studij</label>
@@ -76,12 +78,22 @@ export function CiljaniStudij({ cilj, setCilj, studij, isPaid, onOtkljucaj }) {
           <div className="total-value" data-testid="cilj-bodovi">{bod(studij.mojiBodovi)}</div>
           <div className="total-max">{i.status === 'nedostaje' ? 'zasad, ' : ''}od najviše {i.najvise} bodova</div>
           {razlog && <p className={`izr-upozorenje ${i.status}`}>{razlog}</p>}
-          {isPaid ? (
+          {vidiPrag ? (
             <p className="izr-prag">
               Prag {GODINA_PRAGA}.: <strong>{bod(studij.prag)}</strong>
               {studij.diff !== null && <> · <strong style={{ color: bojaSanse(studij.chance) }}>{studij.diff >= 0 ? `${bod(studij.diff)} iznad praga` : `nedostaje ti ${bod(-studij.diff)}`}</strong></>}
             </p>
-          ) : <button type="button" className="izr-otkljucaj" onClick={onOtkljucaj}>🔒 Prag i razlika uz plan</button>}
+          ) : besplatni ? (
+            <>
+              <button type="button" className="izr-otkljucaj" onClick={onPlan}>🔒 Prag i razlika uz plan</button>
+              <p className="izr-napomena">Besplatni prikaz iskorišten je za studij {besplatni.studij} ({besplatni.grad}).</p>
+            </>
+          ) : (
+            <>
+              <button type="button" className="izr-otkljucaj" onClick={onBesplatno}>Prikaži prag i razliku besplatno</button>
+              <p className="izr-napomena">Vrijedi za jedan studij, onaj koji je sada odabran. Ostali su uz plan.</p>
+            </>
+          )}
           <Dijelovi izracun={i} />
           <Napomene kljuc={studij.studijKey} />
           <Izvori kljuc={studij.studijKey} />

@@ -420,21 +420,6 @@ body{background:var(--bg);color:var(--txt);font-family:'DM Sans',sans-serif;min-
 
 
 /* ══ NOTIFIKACIJE / EMAIL CAPTURE ════════════════════════════════════════ */
-.notif-card{background:linear-gradient(135deg,rgba(62,207,110,.07),rgba(45,207,190,.05));border:1px solid rgba(62,207,110,.2);border-radius:14px;padding:18px 20px;margin-top:16px}
-.notif-title{font-size:13px;font-weight:700;color:var(--txt);margin-bottom:4px;display:flex;align-items:center;gap:7px}
-.notif-sub{font-size:11px;color:var(--muted);margin-bottom:14px;line-height:1.5}
-.notif-input-row{display:flex;gap:8px}
-.notif-input{flex:1;padding:10px 12px;background:var(--s2);border:1px solid var(--border);border-radius:10px;color:var(--txt);font-size:16px;font-family:'DM Sans',sans-serif;min-width:0;transition:border-color .2s}
-.notif-input:focus{outline:none;border-color:var(--green)}
-.notif-input::placeholder{color:var(--muted)}
-.notif-btn{padding:10px 16px;border-radius:10px;background:linear-gradient(135deg,var(--green),var(--teal));border:none;color:#fff;font-size:13px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;transition:opacity .2s;flex-shrink:0}
-.notif-btn:hover{opacity:.88}
-.notif-btn:disabled{opacity:.5;cursor:not-allowed}
-.notif-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.notif-chip{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;border:1px solid var(--border);background:var(--s2);color:var(--muted);cursor:pointer;transition:all .15s;-webkit-tap-highlight-color:transparent}
-.notif-chip:hover{border-color:var(--green);color:var(--green)}
-.notif-chip.on{background:rgba(62,207,110,.12);border-color:rgba(62,207,110,.35);color:var(--green)}
-.notif-success{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;background:rgba(62,207,110,.1);border:1px solid rgba(62,207,110,.25);font-size:12px;color:var(--green);font-weight:600;margin-top:8px;animation:slideUp .25s ease}
 .notif-termine{margin-top:12px;padding:10px 12px;background:var(--s2);border:1px solid var(--border);border-radius:10px}
 .notif-termine-title{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
 .notif-termine-item{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px;color:var(--txt)}
@@ -627,6 +612,7 @@ const LS_KEY    = "maturix_favoriti";
 const LS_PROFIL = "maturix_profil";
 const LS_SCORES = "maturix_scores";
 const LS_CILJ   = "maturix_cilj";
+const LS_BESPLATNI = "maturix_besplatni_studij";
 const MAX_CMP   = 3;
 
 /* ─── Helperi ───────────────────────────────────────────────────────────── */
@@ -1482,6 +1468,7 @@ function KalkulatorInner() {
   // učitava se tek nakon montiranja, da prvi klijentski render bude identičan SSR-u.
   const [hydrated, setHydrated] = useState(false);
   const [odabraniCilj, setOdabraniCilj] = useState(null);
+  const [besplatniStudij, setBesplatniStudij] = useState(null);
   const [scores, setScores] = useState(PRAZNI_REZULTATI);
   const [profil, setProfil] = useState(DEFAULT_PROFIL);
   const [simDelta,    setSimDelta]    = useState(NULTA_SIMULACIJA);
@@ -1508,14 +1495,10 @@ function KalkulatorInner() {
   const [showChat,      setShowChat]      = useState(false);
   const [showKb,        setShowKb]        = useState(false);
   const [theme, setTheme] = useState("dark");
-  const [notifEmail,   setNotifEmail]   = useState("");
   const [voiceActive,  setVoiceActive]  = useState(false);
   const [voiceField,   setVoiceField]   = useState(null);
   const [voiceText,    setVoiceText]    = useState("");
   const voiceRef = React.useRef(null);
-  const [notifChips,   setNotifChips]   = useState(new Set(["rangliste","rezultati"]));
-  const [notifSent,    setNotifSent]    = useState(false);
-  const [notifLoading, setNotifLoading] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [isAmbassador, setIsAmbassador] = useState(false);
 
@@ -1527,6 +1510,10 @@ function KalkulatorInner() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- podaci preglednika smiju se čitati tek nakon hidracije
     setScores(urlData?.scores ?? normalizirajRezultate(loadLS(LS_SCORES, null)));
     setOdabraniCilj(loadLS(LS_CILJ, null));
+    const besplatni = loadLS(LS_BESPLATNI, null);
+    if (Object.hasOwn(FORMULE, besplatni ?? "")) setBesplatniStudij(besplatni);
+    // Ukinuti obrazac za obavijesti spremao je e-mail samo ovdje i nikad ga nije slao.
+    try { localStorage.removeItem("maturiraj_notif"); } catch {}
     setProfil(loadLS(LS_PROFIL, DEFAULT_PROFIL));
     setFavoriti(urlData?.favoriti ?? new Set(loadLS(LS_KEY, []).map(trenutniKljuc)));
     try { setTheme(localStorage.getItem("maturiraj_theme") || "dark"); } catch {}
@@ -1660,6 +1647,13 @@ function KalkulatorInner() {
   const simGain = cilj ? zaokruzi(simCilj.mojiBodovi-cilj.mojiBodovi) : 0;
   const simUnlocked = useMemo(()=>allStudiji.filter(s=>s.chance==="none"||s.chance==="low").map(s=>ocijeniStudij(s,simScores)).filter(s=>s.chance==="high"||s.chance==="mid"),[allStudiji,simScores]);
 
+  // Bez plana prag i razlika vide se za jedan studij, po izričitom odabiru.
+  const otkljucajBesplatno = () => {
+    if (besplatniStudij || !ciljKey) return;
+    setBesplatniStudij(ciljKey);
+    try { localStorage.setItem(LS_BESPLATNI, JSON.stringify(ciljKey)); } catch {}
+  };
+
   // Glasovni unos — Web Speech API
   const startVoice = useCallback((fieldKey) => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1698,35 +1692,6 @@ function KalkulatorInner() {
     rec.onend = () => { voiceRef.current = null; setVoiceActive(false); setVoiceField(null); setTimeout(() => setVoiceText(""), 2000); };
     rec.start();
   }, [voiceActive]);
-
-  const toggleNotifChip = useCallback((chip) => {
-    setNotifChips(p => {
-      const n = new Set(p);
-      n.has(chip) ? n.delete(chip) : n.add(chip);
-      return n;
-    });
-  }, []);
-
-  const handleNotifSubmit = async () => {
-    if (!notifEmail || !notifEmail.includes("@")) return;
-    setNotifLoading(true);
-    // Spremi u localStorage (bez backenda)
-    try {
-      const existing = JSON.parse(localStorage.getItem("maturiraj_notif") || "[]");
-      const entry = {
-        email: notifEmail,
-        cilj: ciljKey,
-        favoriti: [...favoriti].slice(0, 5),
-        chips: [...notifChips],
-        datum: new Date().toISOString(),
-      };
-      localStorage.setItem("maturiraj_notif", JSON.stringify([...existing, entry]));
-    } catch {}
-    // Simuliraj slanje (u produkciji bi ovo išlo na API endpoint)
-    await new Promise(r => setTimeout(r, 800));
-    setNotifSent(true);
-    setNotifLoading(false);
-  };
 
   const goToPro = useCallback(() => {
     try {
@@ -1900,16 +1865,11 @@ function KalkulatorInner() {
                   <span>{voiceText}</span>
                 </div>
               )}
-              <CiljaniStudij cilj={ciljKey} setCilj={setOdabraniCilj} studij={cilj} isPaid={isPaid} onOtkljucaj={()=>setShowPlanModal(true)}/>
+              <CiljaniStudij cilj={ciljKey} setCilj={setOdabraniCilj} studij={cilj} isPaid={isPaid} besplatniStudij={besplatniStudij} onBesplatno={otkljucajBesplatno} onPlan={()=>setShowPlanModal(true)}/>
             </div>
 
-            {/* ── NOTIFIKACIJE ── */}
-            <div className="notif-card">
-              <div className="notif-title">🔔 Javi mi kad izlaze rang-liste</div>
-              <div className="notif-sub">Upiši email i dobij obavijest za termine koji su važni za tebe.</div>
-
-              {/* Termine chips */}
-              <div className="notif-termine">
+            {/* ── KLJUČNI DATUMI ── */}
+            <div className="notif-termine">
                 <div className="notif-termine-title">📅 Ključni datumi 2027.</div>
                 {[
                   {datum:"26. 4. 2027.", label:"Orijentacijske rang-liste"},
@@ -1924,58 +1884,6 @@ function KalkulatorInner() {
                 ))}
                 <a href="https://www.studij.hr/kalendar" target="_blank" rel="noreferrer" style={{fontSize:11,color:"var(--blue)"}}>Izvor: AZVO, studij.hr</a>
               </div>
-
-              {/* Odabir obavijesti */}
-              <div style={{marginTop:12,marginBottom:10}}>
-                <div style={{fontSize:10,fontWeight:700,letterSpacing:".1em",textTransform:"uppercase",color:"var(--muted)",marginBottom:7}}>Obavijesti me za:</div>
-                <div className="notif-chips">
-                  {[
-                    {k:"rangliste",  label:"📋 Rang-liste"},
-                    {k:"rezultati",  label:"📊 Rezultati mature"},
-                    {k:"prijemni",   label:"🎓 Prijemni ispiti"},
-                    {k:"upisi",      label:"✍️ Rokovi prijava"},
-                  ].map(c=>(
-                    <div key={c.k} className={`notif-chip${notifChips.has(c.k)?" on":""}`} onClick={()=>toggleNotifChip(c.k)}>
-                      {notifChips.has(c.k)&&<span>✓</span>}{c.label}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Email unos */}
-              {!notifSent ? (
-                <>
-                  <div className="notif-input-row">
-                    <input
-                      type="email"
-                      className="notif-input"
-                      placeholder="tvoj@email.com"
-                      value={notifEmail}
-                      onChange={e=>setNotifEmail(e.target.value)}
-                      onKeyDown={e=>e.key==="Enter"&&handleNotifSubmit()}
-                    />
-                    <button
-                      className="notif-btn"
-                      onClick={handleNotifSubmit}
-                      disabled={notifLoading||!notifEmail.includes("@")||notifChips.size===0}
-                    >
-                      {notifLoading?"...":"Prijavi se"}
-                    </button>
-                  </div>
-                  <div style={{fontSize:10,color:"var(--muted)",marginTop:6}}>
-                    Bez spama. Odjava jednim klikom. Email se čuva lokalno.
-                  </div>
-                </>
-              ) : (
-                <div className="notif-success">
-                  <span style={{fontSize:20}}>✓</span>
-                  <div>
-                    <div>Prijavljeni ste za obavijesti!</div>
-                    <div style={{fontSize:11,fontWeight:400,opacity:.8,marginTop:2}}>{notifEmail} · {notifChips.size} kategorija</div>
-                  </div>
-                </div>
-              )}
-            </div>
 
             {/* ── REFERRAL GUMB ── */}
             <button className="ref-trigger-btn" onClick={()=>setShowReferral(true)}>

@@ -68,13 +68,33 @@ it('prijemni po dijelovima provodi minimum od 40 % po predmetu', () => {
   expect(JSON.parse(localStorage.getItem('maturix_scores')).provjere.mef).toBe(75);
 });
 
-it('besplatni korisnik vidi svoje bodove, a prag ostaje uz plan', () => {
+it('besplatni korisnik vidi prag i razliku za jedan studij po izboru, i nakon ponovnog otvaranja', () => {
   Object.assign(plan, { isPaid: false, isPro: false });
   localStorage.setItem('maturix_scores', JSON.stringify(medicinar));
   render(<Calculator />);
+  odaberi('Ekonomija_Zagreb');
+  expect(screen.queryByText(/iznad praga/)).toBeNull();
   odaberi('Medicina_Zagreb');
   expect(screen.getByTestId('cilj-bodovi').textContent).toBe('756');
+  fireEvent.click(screen.getByRole('button', { name: 'Prikaži prag i razliku besplatno' }));
+  expect(screen.getByText('101,7 iznad praga')).toBeTruthy();
+  cleanup();
+  render(<Calculator />);
+  expect(screen.getByText('101,7 iznad praga')).toBeTruthy();
+  odaberi('Ekonomija_Zagreb');
+  expect(screen.queryByText(/iznad praga/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Prikaži prag i razliku besplatno' })).toBeNull();
   expect(screen.getByRole('button', { name: /Prag i razlika uz plan/ })).toBeTruthy();
+  expect(screen.getByText(/iskorišten je za studij Medicina \(Zagreb\)/)).toBeTruthy();
+});
+
+it('ne nudi obavijesti koje se ne šalju i briše lokalno spremljen e-mail', () => {
+  localStorage.setItem('maturiraj_notif', JSON.stringify([{ email: 'ucenik@example.com' }]));
+  const view = render(<Calculator />);
+  expect(view.container.querySelector('input[type="email"]')).toBeNull();
+  expect(view.container.textContent).not.toContain('Javi mi');
+  expect(view.container.textContent).toContain('Ključni datumi 2027.');
+  expect(localStorage.getItem('maturiraj_notif')).toBeNull();
 });
 
 it('poveznica čuva sve unose, a stare poveznice i ključevi i dalje rade', () => {

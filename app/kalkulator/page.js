@@ -828,7 +828,7 @@ const PLAN_FEATURES = [
   // [značajka, besplatno, Standard, Pro]
   [`Popis svih ${STUDIJI.length} studija`,  "✓", "✓", "✓"],
   ["Bodovi po službenoj formuli",           "✓", "✓", "✓"],
-  ["Prag i razlika",                        "1 studij", "svi", "svi"],
+  ["Prag i razlika, uz račun",              "1 studij", "svi", "svi"],
   ["Šansa za upis na popisu",               "—", "✓", "✓"],
   ["Usporedba do 3 studija",                "—", "✓", "✓"],
   ["Favoriti i poveznica na njih",          "✓", "✓", "✓"],
@@ -1465,6 +1465,13 @@ function KalkulatorInner() {
     const urlData = parseShareUrl();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- podaci preglednika smiju se čitati tek nakon hidracije
     setScores(urlData?.scores ?? normalizirajRezultate(loadLS(LS_SCORES, null)));
+    // Povratak s registracije nosi studij za koji je učenik tražio prag.
+    const adresa = new URL(window.location.href);
+    if (adresa.searchParams.has("studij")) {
+      try { localStorage.setItem(LS_CILJ, JSON.stringify(adresa.searchParams.get("studij"))); } catch {}
+      adresa.searchParams.delete("studij");
+      window.history.replaceState({}, "", adresa.pathname + adresa.search);
+    }
     setOdabraniCilj(loadLS(LS_CILJ, null));
     // Ukinuti obrazac za obavijesti spremao je e-mail samo ovdje i nikad ga nije slao.
     try { localStorage.removeItem("maturiraj_notif"); } catch {}

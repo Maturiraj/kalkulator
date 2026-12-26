@@ -59,7 +59,7 @@ function Dijelovi({ izracun }) {
 }
 
 /** Besplatni izbor traži potvrdu jer se uz račun poslije ne mijenja. */
-function BesplatniIzbor({ studij, prijavljen, onPotvrdi }) {
+function BesplatniIzbor({ studij, onPotvrdi }) {
   const [pita, setPita] = React.useState(false);
   const [salje, setSalje] = React.useState(false);
   if (!pita) {
@@ -72,7 +72,7 @@ function BesplatniIzbor({ studij, prijavljen, onPotvrdi }) {
   }
   return (
     <div role="group" aria-label="Potvrda besplatnog studija">
-      <p className="izr-napomena">Tvoj besplatni studij bit će <strong>{studij.studij} ({studij.grad})</strong>.{prijavljen ? ' Izbor se poslije ne može promijeniti.' : ' Kad se prijaviš, izbor potvrđuješ još jednom uz račun.'}</p>
+      <p className="izr-napomena">Tvoj besplatni studij bit će <strong>{studij.studij} ({studij.grad})</strong>. Izbor se poslije ne može promijeniti.</p>
       <button type="button" className="izr-otkljucaj" disabled={salje} onClick={async () => { setSalje(true); await onPotvrdi(studij.studijKey); setSalje(false); }}>{salje ? 'Učitavam…' : 'Potvrdi studij'}</button>
       <button type="button" className="izr-otkljucaj" disabled={salje} onClick={() => setPita(false)}>Odustani</button>
     </div>
@@ -106,6 +106,11 @@ export function CiljaniStudij({ cilj, setCilj, studij, pristup, imaPlan, prijavl
             </p>
           ) : pristup.ucitava ? (
             <p className="izr-napomena" role="status">Učitavam prag…</p>
+          ) : !prijavljen ? (
+            <>
+              <a className="izr-otkljucaj" href={`/prijava?redirect=${encodeURIComponent(`/kalkulator?studij=${encodeURIComponent(studij.studijKey)}`)}`}>Besplatno se registriraj za prag</a>
+              <p className="izr-napomena">Uz besplatan račun vidiš prag i razliku za jedan studij. Vraćamo te na {studij.studij} ({studij.grad}).</p>
+            </>
           ) : imaPlan || (pristup.greska && !besplatni) ? (
             <>
               <p className="izr-upozorenje uvjet" role="alert">{pristup.greska ?? 'Prag trenutačno nije dostupan.'}</p>
@@ -117,7 +122,7 @@ export function CiljaniStudij({ cilj, setCilj, studij, pristup, imaPlan, prijavl
               <p className="izr-napomena">Besplatni prikaz iskorišten je za studij {besplatni.studij} ({besplatni.grad}).</p>
             </>
           ) : (
-            <BesplatniIzbor key={studij.studijKey} studij={studij} prijavljen={prijavljen} onPotvrdi={pristup.potvrdi} />
+            <BesplatniIzbor key={studij.studijKey} studij={studij} onPotvrdi={pristup.potvrdi} />
           )}
           <Dijelovi izracun={i} />
           <Napomene kljuc={studij.studijKey} />
@@ -331,7 +336,7 @@ export const IZRACUN_CSS = `
 .izr-upozorenje{font-size:12px;line-height:1.5;margin-top:10px;padding:9px 12px;border-radius:9px;text-align:left;color:var(--txt);background:rgba(233,180,70,.1);border:1px solid rgba(233,180,70,.3)}
 .izr-upozorenje.uvjet{background:rgba(240,92,92,.1);border-color:rgba(240,92,92,.3)}
 .izr-upozorenje.nepotvrdeno{background:rgba(123,130,160,.1);border-color:var(--border)}
-.izr-otkljucaj{margin-top:12px;padding:10px 14px;min-height:44px;border-radius:10px;border:1px solid rgba(75,123,255,.35);background:rgba(75,123,255,.1);color:var(--blue);font:600 12px 'DM Sans',sans-serif;cursor:pointer}
+.izr-otkljucaj{display:inline-block;text-decoration:none;margin-top:12px;padding:10px 14px;min-height:44px;border-radius:10px;border:1px solid rgba(75,123,255,.35);background:rgba(75,123,255,.1);color:var(--blue);font:600 12px 'DM Sans',sans-serif;cursor:pointer}
 .izr-otkljucaj:disabled{opacity:.5;cursor:default}
 .izr-dijelovi{margin-top:14px;text-align:left}
 .izr-dio{display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:12px;color:var(--txt);padding:5px 0}
